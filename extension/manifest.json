@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Music Widget Bridge",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Sends the track playing on YouTube Music to the YT Music desktop widget running on this computer.",
   "permissions": ["storage"],
   "host_permissions": ["https://music.youtube.com/*"],
