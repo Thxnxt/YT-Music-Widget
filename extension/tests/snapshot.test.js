@@ -141,3 +141,32 @@ test('titleChangeSettled: new title near the start, no previous, or same title i
   assert.equal(titleChangeSettled(null, { title: 'B', position: 199 }, 0), true);
   assert.equal(titleChangeSettled(a, { title: 'A', position: 199 }, 0), true);
 });
+
+const { pickVideo } = require('../lib/snapshot');
+
+const vid = (o) => ({ paused: true, ended: false, readyState: 0, duration: NaN, ...o });
+
+test('pickVideo: none gives null', () => {
+  assert.equal(pickVideo([], null), null);
+});
+
+test('pickVideo: the element that last reported activity wins over a stale first one', () => {
+  const stale = vid({ readyState: 4, duration: 672 });
+  const live = vid({ readyState: 4, duration: 280 });
+  assert.equal(pickVideo([stale, live], live), live);
+});
+
+test('pickVideo: a lastActive element that left the page is ignored', () => {
+  const gone = vid({});
+  const live = vid({ paused: false, readyState: 4, duration: 280 });
+  assert.equal(pickVideo([live], gone), live);
+});
+
+test('pickVideo: without history prefers a playing element, then one with loaded metadata, then the first', () => {
+  const idle = vid({});
+  const loaded = vid({ readyState: 1, duration: 100 });
+  const playing = vid({ paused: false, readyState: 4, duration: 200 });
+  assert.equal(pickVideo([idle, loaded, playing], null), playing);
+  assert.equal(pickVideo([idle, loaded], null), loaded);
+  assert.equal(pickVideo([idle], null), idle);
+});

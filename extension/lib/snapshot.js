@@ -68,7 +68,21 @@
     return next.position <= SETTLE_POSITION_S || waitedMs >= SETTLE_MAX_WAIT_MS;
   }
 
-  const api = { buildSnapshot, needsSend, titleChangeSettled };
+  // The page can hold more than one <video> (preloaded next song, a leftover from the previous one),
+  // and document.querySelector('video') may return a stale one that keeps the old song's time.
+  // Prefer the element that most recently fired play/timeupdate; otherwise a playing one.
+  function pickVideo(videos, lastActive) {
+    const list = Array.from(videos || []);
+    if (!list.length) return null;
+    if (lastActive && list.includes(lastActive)) return lastActive;
+    return (
+      list.find((v) => !v.paused && !v.ended && v.readyState > 0) ||
+      list.find((v) => v.readyState > 0 && v.duration > 0) ||
+      list[0]
+    );
+  }
+
+  const api = { buildSnapshot, needsSend, titleChangeSettled, pickVideo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.YtmLib = Object.assign(globalThis.YtmLib || {}, api);
 })();
