@@ -1,0 +1,57 @@
+{
+  "name": "ytm-widget",
+  "version": "0.2.0",
+  "private": true,
+  "description": "YouTube Music desktop now-playing widget",
+  "main": "src/main/main.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64",
+    "prepare-assets": "node tools/prepare-assets.js",
+    "prestart": "npm run prepare-assets",
+    "predist": "npm run prepare-assets",
+    "prerelease": "npm run prepare-assets",
+    "release": "electron-builder --win nsis --x64 --publish always",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "5.3.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "local.ytm.widget",
+    "productName": "YT Music Widget",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    },
+    "artifactName": "YT-Music-Widget-Setup-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Thxnxt",
+        "repo": "YT-Music-Widget",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

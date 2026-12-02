@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YT Music Widget Bridge</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; }
+    input { width: 100%; padding: 8px; font: 14px ui-monospace, monospace; box-sizing: border-box; }
+    button { margin-top: 12px; padding: 8px 16px; }
+    #status { margin-left: 12px; color: #2a7a2a; }
+    p { color: #444; }
+  </style>
+</head>
+<body>
+  <h1>YT Music Widget Bridge</h1>
+  <p>Paste the pairing token from the widget: tray icon &rarr; <b>Copy pairing token</b>.</p>
+  <label for="token">Pairing token</label>
+  <input id="token" autocomplete="off" spellcheck="false">
+  <button id="save">Save</button><span id="status"></span>
+  <script src="options.js"></script>
+</body>
+</html>

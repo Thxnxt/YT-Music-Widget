@@ -1,0 +1,143 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildSnapshot, needsSend } = require('../lib/snapshot');
+
+const session = (over = {}) => ({
+  metadata: {
+    title: 'Love Me',
+    artist: 'JMSN',
+    artwork: [
+      { src: 'https://x/a=w60', sizes: '60x60' },
+      { src: 'https://x/a=w512', sizes: '512x512' },
+    ],
+  },
+  playbackState: 'playing',
+  ...over,
+});
+const video = (over = {}) => ({ currentTime: 12.4, duration: 273.1, paused: false, ...over });
+
+test('buildSnapshot reads metadata, the largest artwork and the video timeline', () => {
+  assert.deepEqual(buildSnapshot(session(), video()), {
+    title: 'Love Me',
+    artist: 'JMSN',
+    cover: 'https://x/a=w512',
+    position: 12.4,
+    duration: 273.1,
+    playing: true,
+  });
+});
+
+test('buildSnapshot reports paused when the video is paused', () => {
+  assert.equal(buildSnapshot(session(), video({ paused: true })).playing, false);
+});
+
+test('buildSnapshot returns null without metadata or with an empty title', () => {
+  assert.equal(buildSnapshot(session({ metadata: null }), video()), null);
+  assert.equal(buildSnapshot(session({ metadata: { title: '', artist: 'x', artwork: [] } }), video()), null);
+});
+
+test('buildSnapshot without a video uses zero timeline and playbackState', () => {
+  const s = buildSnapshot(session(), null);
+  assert.equal(s.position, 0);
+  assert.equal(s.duration, 0);
+  assert.equal(s.playing, true);
+  assert.equal(buildSnapshot(session({ playbackState: 'paused' }), null).playing, false);
+});
+
+test('buildSnapshot turns Infinity or NaN duration into 0', () => {
+  assert.equal(buildSnapshot(session(), video({ duration: Infinity })).duration, 0);
+  assert.equal(buildSnapshot(session(), video({ duration: NaN })).duration, 0);
+});
+
+test('buildSnapshot turns negative or NaN position into 0', () => {
+  assert.equal(buildSnapshot(session(), video({ currentTime: -2 })).position, 0);
+  assert.equal(buildSnapshot(session(), video({ currentTime: NaN })).position, 0);
+});
+
+test('buildSnapshot gives empty cover when there is no artwork', () => {
+  assert.equal(buildSnapshot(session({ metadata: { title: 'T', artist: 'A', artwork: [] } }), video()).cover, '');
+});
+
+const snap = (over = {}) => ({
+  title: 'Love Me',
+  artist: 'JMSN',
+  cover: 'https://x/a',
+  position: 12,
+  duration: 273,
+  playing: true,
+  ...over,
+});
+
+test('needsSend: first snapshot and disappearance are sent', () => {
+  assert.equal(needsSend(null, snap(), 0, 100), true);
+  assert.equal(needsSend(snap(), null, 0, 100), true);
+  assert.equal(needsSend(null, null, 0, 100), false);
+});
+
+test('needsSend: same snapshot at the expected position is not re-sent', () => {
+  assert.equal(needsSend(snap(), snap({ position: 14 }), 0, 2000), false);
+});
+
+test('needsSend: any changed field is sent', () => {
+  for (const change of [{ title: 'x' }, { artist: 'x' }, { cover: 'x' }, { playing: false }, { duration: 100 }]) {
+    assert.equal(needsSend(snap(), snap({ position: 14, ...change }), 0, 2000), true, JSON.stringify(change));
+  }
+});
+
+test('needsSend: a seek (position off by more than 1.5 s) is sent', () => {
+  assert.equal(needsSend(snap(), snap({ position: 60 }), 0, 2000), true);
+});
+
+test('needsSend: paused snapshot with the same position is not re-sent', () => {
+  assert.equal(needsSend(snap({ playing: false }), snap({ playing: false }), 0, 5000), false);
+});
+
+test('needsSend: a resync is sent after 10 seconds', () => {
+  assert.equal(needsSend(snap(), snap({ position: 22 }), 0, 10000), true);
+});
+
+// --- final-review fixes: frames from the extension must always fit the widget's 4096-byte limit ---
+const { validateMessage } = require('../../widget/src/main/protocol');
+
+test('buildSnapshot caps title and artist at 200 code points without splitting emoji', () => {
+  const out = buildSnapshot(session({ metadata: { title: '😀'.repeat(500), artist: 'a'.repeat(5000), artwork: [] } }), video());
+  assert.equal(out.title, '😀'.repeat(200));
+  assert.equal(out.artist, 'a'.repeat(200));
+});
+
+test('buildSnapshot drops a cover URL longer than 1024 characters', () => {
+  const art = [{ src: 'https://x/' + 'a'.repeat(2000), sizes: '512x512' }];
+  assert.equal(buildSnapshot(session({ metadata: { title: 'T', artist: 'A', artwork: art } }), video()).cover, '');
+});
+
+test('worst-case snapshots still pass the widget validator (frame under 4096 bytes)', () => {
+  const token = 'a'.repeat(32);
+  const worst = [
+    { title: '😀'.repeat(500), artist: '😀'.repeat(500) },
+    { title: '\u0001'.repeat(500), artist: '\u0001'.repeat(500) },
+    { title: '漢'.repeat(500), artist: 'ไ'.repeat(500) },
+  ];
+  for (const w of worst) {
+    const art = [{ src: 'https://x/' + 'a'.repeat(1010), sizes: '512x512' }];
+    const snap = buildSnapshot(session({ metadata: { ...w, artwork: art } }), video());
+    const frame = JSON.stringify({ type: 'track', token, ...snap });
+    assert.ok(Buffer.byteLength(frame) < 4096, `frame is ${Buffer.byteLength(frame)} bytes`);
+    assert.notEqual(validateMessage(frame, token), null);
+  }
+});
+
+const { titleChangeSettled } = require('../lib/snapshot');
+
+test('titleChangeSettled: new title at a stale late position is held, then released', () => {
+  const a = { title: 'A', position: 100 };
+  const b = { title: 'B', position: 199 };
+  assert.equal(titleChangeSettled(a, b, 0), false);
+  assert.equal(titleChangeSettled(a, b, 2000), true);
+});
+
+test('titleChangeSettled: new title near the start, no previous, or same title is sent at once', () => {
+  const a = { title: 'A', position: 100 };
+  assert.equal(titleChangeSettled(a, { title: 'B', position: 0.4 }, 0), true);
+  assert.equal(titleChangeSettled(null, { title: 'B', position: 199 }, 0), true);
+  assert.equal(titleChangeSettled(a, { title: 'A', position: 199 }, 0), true);
+});

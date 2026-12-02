@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'widget/**'
+      - 'extension/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read version and see what the release still lacks
+        id: ver
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./widget/package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ASSETS=$(gh release view "v$VERSION" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if echo "$ASSETS" | grep -q '^latest.yml$'; then
+            echo "installer=done" >> "$GITHUB_OUTPUT"
+          else
+            echo "installer=missing" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$ASSETS" | grep -q '^ytm-extension.zip$'; then
+            echo "zip=done" >> "$GITHUB_OUTPUT"
+          else
+            echo "zip=missing" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install
+        if: steps.ver.outputs.installer == 'missing'
+        working-directory: widget
+        run: npm install
+
+      - name: Test widget
+        if: steps.ver.outputs.installer == 'missing'
+        working-directory: widget
+        run: npm test
+
+      - name: Test extension
+        if: steps.ver.outputs.installer == 'missing'
+        shell: bash
+        run: node --test extension/tests/*.test.js
+
+      - name: Build and publish installer
+        if: steps.ver.outputs.installer == 'missing'
+        working-directory: widget
+        run: npm run release
+
+      - name: Package extension
+        if: steps.ver.outputs.zip == 'missing'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path pack | Out-Null
+          Copy-Item -Recurse extension pack/extension
+          Remove-Item -Recurse -Force pack/extension/tests
+          Compress-Archive -Path pack/extension/* -DestinationPath ytm-extension.zip
+
+      - name: Upload extension zip
+        if: steps.ver.outputs.zip == 'missing'
+        shell: bash
+        run: gh release upload "v${{ steps.ver.outputs.version }}" ytm-extension.zip --clobber
