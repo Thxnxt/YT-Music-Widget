@@ -46,6 +46,16 @@ jobs:
             echo "zip=missing" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Create the release and its tag
+        if: steps.ver.outputs.installer == 'missing'
+        shell: bash
+        run: |
+          gh release view "v${{ steps.ver.outputs.version }}" >/dev/null 2>&1 || \
+            gh release create "v${{ steps.ver.outputs.version }}" \
+              --target "${{ github.sha }}" \
+              --title "v${{ steps.ver.outputs.version }}" \
+              --notes "YT Music Widget v${{ steps.ver.outputs.version }}"
+
       - name: Install
         if: steps.ver.outputs.installer == 'missing'
         working-directory: widget
