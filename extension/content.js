@@ -1,5 +1,5 @@
 (function () {
-  const { buildSnapshot, needsSend, titleChangeSettled, pickVideo } = globalThis.YtmLib;
+  const { buildSnapshot, needsSend, titleChangeSettled, pickVideo, timelineFromDom } = globalThis.YtmLib;
   let activeVideo = null;
   let lastSent = null;
   let lastSentAt = 0;
@@ -13,8 +13,22 @@
     }
   }
 
+  function readTimeline() {
+    const bar = document.querySelector('ytmusic-player-bar');
+    if (!bar) return null;
+    const info = bar.querySelector('.time-info');
+    const slider = bar.querySelector('#progress-bar');
+    const attr = (name) => (slider ? Number(slider.getAttribute(name)) : NaN);
+    return timelineFromDom({
+      timeInfoText: info ? info.textContent : '',
+      sliderValue: slider ? (slider.hasAttribute('aria-valuenow') ? attr('aria-valuenow') : Number(slider.value)) : NaN,
+      sliderMax: slider ? (slider.hasAttribute('aria-valuemax') ? attr('aria-valuemax') : Number(slider.max)) : NaN,
+    });
+  }
+
   function sample() {
-    const snapshot = buildSnapshot(navigator.mediaSession, pickVideo(document.querySelectorAll('video'), activeVideo));
+    const video = pickVideo(document.querySelectorAll('video'), activeVideo);
+    const snapshot = buildSnapshot(navigator.mediaSession, video, readTimeline());
     const now = Date.now();
     if (snapshot && lastSent && snapshot.title !== lastSent.title) {
       if (!changePendingSince) changePendingSince = now;

@@ -28,7 +28,34 @@
     return best.length > MAX_COVER_CHARS ? '' : best;
   }
 
-  function buildSnapshot(mediaSession, video) {
+  // YouTube Music chains consecutive songs on ONE <video> whose clock keeps running (position 9:37 of a
+  // growing 11:12 while the song is really at 0:45 of 4:40), so the song's own timeline is read from
+  // the player bar instead.
+  function parseClock(str) {
+    const parts = str.split(':').map(Number);
+    if (parts.some((n) => !Number.isInteger(n) || n < 0)) return null;
+    if (parts.length > 1 && parts.slice(1).some((n) => n > 59)) return null;
+    return parts.reduce((total, n) => total * 60 + n, 0);
+  }
+
+  function parseTimeInfo(text) {
+    const m = /^\s*(\d+(?::\d{1,2}){1,2})\s*\/\s*(\d+(?::\d{1,2}){1,2})\s*$/.exec(typeof text === 'string' ? text : '');
+    if (!m) return null;
+    const position = parseClock(m[1]);
+    const duration = parseClock(m[2]);
+    return position === null || !duration ? null : { position, duration };
+  }
+
+  function timelineFromDom({ timeInfoText, sliderValue, sliderMax }) {
+    const fromText = parseTimeInfo(timeInfoText);
+    if (fromText) return fromText;
+    if (Number.isFinite(sliderValue) && sliderValue >= 0 && Number.isFinite(sliderMax) && sliderMax > 0) {
+      return { position: sliderValue, duration: sliderMax };
+    }
+    return null;
+  }
+
+  function buildSnapshot(mediaSession, video, timeline) {
     const meta = mediaSession && mediaSession.metadata;
     const title = meta && typeof meta.title === 'string' ? cap(meta.title.trim()) : '';
     if (!title) return null;
@@ -36,8 +63,8 @@
       title,
       artist: typeof meta.artist === 'string' ? cap(meta.artist) : '',
       cover: bestCover(meta.artwork),
-      position: video ? finiteOrZero(video.currentTime) : 0,
-      duration: video ? finiteOrZero(video.duration) : 0,
+      position: timeline ? finiteOrZero(timeline.position) : video ? finiteOrZero(video.currentTime) : 0,
+      duration: timeline ? finiteOrZero(timeline.duration) : video ? finiteOrZero(video.duration) : 0,
       playing: video ? !video.paused : mediaSession.playbackState === 'playing',
     };
   }
@@ -82,7 +109,7 @@
     );
   }
 
-  const api = { buildSnapshot, needsSend, titleChangeSettled, pickVideo };
+  const api = { buildSnapshot, needsSend, titleChangeSettled, pickVideo, parseTimeInfo, timelineFromDom };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.YtmLib = Object.assign(globalThis.YtmLib || {}, api);
 })();
