@@ -170,3 +170,32 @@ test('pickVideo: without history prefers a playing element, then one with loaded
   assert.equal(pickVideo([idle, loaded], null), loaded);
   assert.equal(pickVideo([idle], null), idle);
 });
+
+// --- the <video> clock runs across songs; the song's own time comes from the player bar ---
+const { parseTimeInfo, timelineFromDom } = require('../lib/snapshot');
+
+test('parseTimeInfo reads "m:ss / m:ss" with stray whitespace and hours', () => {
+  assert.deepEqual(parseTimeInfo('0:45 / 4:40'), { position: 45, duration: 280 });
+  assert.deepEqual(parseTimeInfo('\n   1:02:03  /  1:30:00 \n'), { position: 3723, duration: 5400 });
+});
+
+test('parseTimeInfo rejects anything else', () => {
+  for (const t of ['', null, undefined, '0:45', 'abc / def', '0:45 / 0:00', '1:75 / 4:40']) {
+    assert.equal(parseTimeInfo(t), null, String(t));
+  }
+});
+
+test('timelineFromDom prefers the time text, falls back to the slider, else null', () => {
+  assert.deepEqual(timelineFromDom({ timeInfoText: '0:45 / 4:40', sliderValue: 99, sliderMax: 999 }), { position: 45, duration: 280 });
+  assert.deepEqual(timelineFromDom({ timeInfoText: '', sliderValue: 45, sliderMax: 280 }), { position: 45, duration: 280 });
+  assert.equal(timelineFromDom({ timeInfoText: '', sliderValue: NaN, sliderMax: 280 }), null);
+  assert.equal(timelineFromDom({ timeInfoText: '', sliderValue: 5, sliderMax: 0 }), null);
+});
+
+test('buildSnapshot uses the page timeline instead of the video element when given', () => {
+  // the video element's clock runs on across gapless tracks (9:37 of 11:12) while the song is at 0:45 of 4:40
+  const s = buildSnapshot(session(), video({ currentTime: 577, duration: 672 }), { position: 45, duration: 280 });
+  assert.equal(s.position, 45);
+  assert.equal(s.duration, 280);
+  assert.equal(s.playing, true);
+});
