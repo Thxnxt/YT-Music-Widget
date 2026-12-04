@@ -8,6 +8,7 @@ const { createDebugLog } = require('./debug-log');
 const { buildTrayTemplate } = require('./tray-menu');
 const { createUpdater } = require('./updater');
 const { resolveSettingsDir } = require('./settings-path');
+const { syncExtension } = require('./extension-sync');
 
 const debugLog = createDebugLog();
 const { createServer } = require('./server');
@@ -140,6 +141,22 @@ function setCorner(corner) {
   buildMenu();
 }
 
+// The extension ships inside the app. A stable copy in the user data folder is what the user loads in
+// Opera once; every app update refreshes it and the extension reloads itself (see background.js).
+const extensionSrcDir = app.isPackaged ? path.join(process.resourcesPath, 'extension') : path.join(__dirname, '..', '..', '..', 'extension');
+const extensionDestDir = () => path.join(app.getPath('userData'), 'extension');
+let extensionVersion;
+
+function syncBundledExtension() {
+  try {
+    const result = syncExtension({ srcDir: extensionSrcDir, destDir: extensionDestDir() });
+    extensionVersion = result.version;
+    debugLog.add('extension-sync', result);
+  } catch (e) {
+    debugLog.add('extension-sync', { error: e.message });
+  }
+}
+
 function saveDebugLog() {
   const d = new Date();
   const p2 = (n) => String(n).padStart(2, '0');
@@ -164,6 +181,7 @@ function buildMenu() {
           setCorner,
           copyToken: () => clipboard.writeText(settings.token),
           saveDebugLog,
+          openExtensionFolder: () => shell.openPath(extensionDestDir()),
           checkUpdates: () => updater.checkNow(),
           restartToUpdate: () => updater.restartToUpdate(),
           quit: () => app.quit(),
@@ -191,6 +209,7 @@ function createWindow() {
 async function startServer() {
   try {
     server = await createServer({
+      extensionVersion,
       port: PORT,
       token: process.env.YTM_DEV_TOKEN || settings.token,
       onMessage: handleMessage,
@@ -257,6 +276,7 @@ if (!mockArg && !app.requestSingleInstanceLock()) {
     if (!globalShortcut.register(HOTKEY, () => setVisible(!settings.visible))) {
       console.error(`could not register hotkey ${HOTKEY}`);
     }
+    if (!mockArg) syncBundledExtension();
     await startServer();
     updater.start();
   });

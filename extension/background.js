@@ -1,6 +1,6 @@
-importScripts('lib/active.js', 'lib/backoff.js');
+importScripts('lib/active.js', 'lib/backoff.js', 'lib/reload.js');
 
-const { pickActive, nextDelay } = globalThis.YtmLib;
+const { pickActive, nextDelay, shouldReload } = globalThis.YtmLib;
 const WIDGET_URL = globalThis.YTM_WIDGET_URL || 'ws://127.0.0.1:47821';
 const PING_MS = 20000;
 // A tab that stops reporting (crashed, discarded, navigated away without pagehide) is dropped after this long.
@@ -61,6 +61,20 @@ function connect() {
     ws = null;
     scheduleReconnect();
   };
+  socket.onmessage = async (event) => {
+    let msg;
+    try {
+      msg = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!msg || msg.type !== 'hello') return;
+    const { reloadTried } = await chrome.storage.local.get('reloadTried');
+    if (shouldReload(chrome.runtime.getManifest().version, msg.extensionVersion, reloadTried)) {
+      await chrome.storage.local.set({ reloadTried: msg.extensionVersion });
+      chrome.runtime.reload();
+    }
+  };
   socket.onerror = () => {
     // a close event follows; reconnect is scheduled there
   };
@@ -89,7 +103,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   if (tabs.delete(tabId)) pushState();
 });
 
-chrome.storage.onChanged.addListener(async () => {
+chrome.storage.onChanged.addListener(async (changes) => {
+  if (changes && !changes.token) return;
   await loadToken();
   clearTimeout(reconnectTimer);
   if (ws) {
@@ -104,3 +119,16 @@ chrome.storage.onChanged.addListener(async () => {
 });
 
 loadToken().then(connect);
+
+// After the extension was installed or reloaded, tabs that were already open still run the old (orphaned)
+// content script, so inject the current one without reloading the page (which would interrupt the music).
+chrome.runtime.onInstalled.addListener(async () => {
+  const open = await chrome.tabs.query({ url: 'https://music.youtube.com/*' });
+  for (const tab of open) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['lib/snapshot.js', 'content.js'] });
+    } catch {
+      // tab is discarded or not injectable; a normal page load picks the script up
+    }
+  }
+});

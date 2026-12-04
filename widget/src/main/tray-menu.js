@@ -28,6 +28,7 @@ function buildTrayTemplate({ settings, corners, cornerLabels, version, handlers,
     { label: `Version ${version}`, enabled: false },
     ...updateItems(update, handlers),
     { label: 'Save debug log', click: () => handlers.saveDebugLog() },
+    { label: 'Open extension folder', click: () => handlers.openExtensionFolder() },
     { type: 'separator' },
     { label: 'Quit', click: () => handlers.quit() },
   ];

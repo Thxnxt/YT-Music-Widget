@@ -1,6 +1,6 @@
 {
   "name": "ytm-widget",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "YouTube Music desktop now-playing widget",
   "main": "src/main/main.js",
@@ -51,6 +51,16 @@
         "owner": "Thxnxt",
         "repo": "YT-Music-Widget",
         "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "../extension",
+        "to": "extension",
+        "filter": [
+          "**/*",
+          "!tests/**"
+        ]
       }
     ]
   }

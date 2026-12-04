@@ -32,6 +32,8 @@ function loadBackground(t, port, extra = {}) {
   const timers = new Set();
   const sockets = new Set();
   const handlers = {};
+  const calls = { reload: 0, injected: [] };
+  const stored = { token: TOKEN, ...(extra.STORED || {}) };
   let dead = false; // after cleanup, background.js must not be able to schedule new timers (reconnects)
   const sandbox = {
     console,
@@ -59,11 +61,31 @@ function loadBackground(t, port, extra = {}) {
     },
     chrome: {
       storage: {
-        local: { get: async () => ({ token: TOKEN }) },
+        local: {
+          get: async () => ({ ...stored }),
+          set: async (o) => {
+            Object.assign(stored, o);
+          },
+        },
         onChanged: { addListener: (f) => (handlers.storage = f) },
       },
-      runtime: { onMessage: { addListener: (f) => (handlers.message = f) } },
-      tabs: { onRemoved: { addListener: (f) => (handlers.removed = f) } },
+      runtime: {
+        onMessage: { addListener: (f) => (handlers.message = f) },
+        onInstalled: { addListener: (f) => (handlers.installed = f) },
+        getManifest: () => ({ version: extra.RUNNING_VERSION || '0.2.3' }),
+        reload: () => {
+          calls.reload++;
+        },
+      },
+      tabs: {
+        onRemoved: { addListener: (f) => (handlers.removed = f) },
+        query: async () => (extra.OPEN_TABS || []).map((id) => ({ id })),
+      },
+      scripting: {
+        executeScript: async (o) => {
+          calls.injected.push(o);
+        },
+      },
     },
   };
   sandbox.importScripts = (...files) => {
@@ -81,7 +103,7 @@ function loadBackground(t, port, extra = {}) {
   });
   const snap = (tabId, title, playing) =>
     handlers.message({ kind: 'snapshot', snapshot: { title, artist: 'a', cover: '', position: 1, duration: 100, playing } }, { tab: { id: tabId } });
-  return { handlers, snap };
+  return { handlers, snap, calls, stored };
 }
 
 test('extension started before the widget reconnects with backoff and delivers the current track', async (t) => {
@@ -149,4 +171,41 @@ test('a tab that goes silent (crashed or discarded) is expired, a tab that keeps
   assert.ok(!messages.slice(seen).some((m) => m.type === 'clear'), 'live tab was expired');
   // now go silent: the entry must expire
   await until(() => messages.at(-1)?.type === 'clear', 3000);
+});
+
+async function helloScenario(t, { serverVersion, running, stored }) {
+  const port = await freePort();
+  const server = await createServer({ port, token: TOKEN, extensionVersion: serverVersion, onMessage() {}, onDisconnect() {} });
+  t.after(() => server.close());
+  const bg = loadBackground(t, port, { RUNNING_VERSION: running, STORED: stored });
+  bg.snap(1, 'Love Me', true);
+  await new Promise((r) => setTimeout(r, 400));
+  return bg;
+}
+
+test('hello with a newer extension version reloads the extension once and remembers the attempt', async (t) => {
+  const { calls, stored } = await helloScenario(t, { serverVersion: '0.9.0', running: '0.2.3' });
+  assert.equal(calls.reload, 1);
+  assert.equal(stored.reloadTried, '0.9.0');
+});
+
+test('hello with the same or an older version does not reload', async (t) => {
+  assert.equal((await helloScenario(t, { serverVersion: '0.2.3', running: '0.2.3' })).calls.reload, 0);
+  assert.equal((await helloScenario(t, { serverVersion: '0.2.0', running: '0.2.3' })).calls.reload, 0);
+});
+
+test('a version that was already tried is not retried (no reload loop when the loaded folder is not the synced one)', async (t) => {
+  const { calls } = await helloScenario(t, { serverVersion: '0.9.0', running: '0.2.3', stored: { reloadTried: '0.9.0' } });
+  assert.equal(calls.reload, 0);
+});
+
+test('after install or update the content script is injected into open YouTube Music tabs', async (t) => {
+  const port = await freePort();
+  const { handlers, calls } = loadBackground(t, port, { OPEN_TABS: [5, 7] });
+  await handlers.installed({ reason: 'update' });
+  // compare through JSON: the arrays were created inside the vm realm
+  assert.equal(
+    JSON.stringify(calls.injected.map((o) => [o.target.tabId, o.files])),
+    JSON.stringify([[5, ['lib/snapshot.js', 'content.js']], [7, ['lib/snapshot.js', 'content.js']]]),
+  );
 });

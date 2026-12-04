@@ -12,6 +12,7 @@ function setup(settings = { corner: 'top-right', visible: true }, version = '0.2
     setCorner: (c) => calls.push(['setCorner', c]),
     copyToken: () => calls.push(['copyToken']),
     saveDebugLog: () => calls.push(['saveDebugLog']),
+    openExtensionFolder: () => calls.push(['openExtensionFolder']),
     quit: () => calls.push(['quit']),
   };
   return { t: buildTrayTemplate({ settings, corners, cornerLabels, version, handlers }), calls };
@@ -20,7 +21,7 @@ function setup(settings = { corner: 'top-right', visible: true }, version = '0.2
 test('labels and order', () => {
   const { t } = setup();
   assert.deepEqual(t.map((i) => i.type === 'separator' ? '---' : i.label), [
-    'Show widget', 'Corner', 'Copy pairing token', '---', 'Version 0.2.0', 'Save debug log', '---', 'Quit',
+    'Show widget', 'Corner', 'Copy pairing token', '---', 'Version 0.2.0', 'Save debug log', 'Open extension folder', '---', 'Quit',
   ]);
   assert.deepEqual(t[1].submenu.map((i) => i.label), ['Top left', 'Top right', 'Bottom left', 'Bottom right']);
 });
@@ -46,8 +47,9 @@ test('clicks call the matching handler once', () => {
   t[1].submenu[2].click();
   t[2].click();
   t[5].click();
-  t[7].click();
-  assert.deepEqual(calls, [['setVisible', false], ['setCorner', 'bottom-left'], ['copyToken'], ['saveDebugLog'], ['quit']]);
+  t[6].click();
+  t[8].click();
+  assert.deepEqual(calls, [['setVisible', false], ['setCorner', 'bottom-left'], ['copyToken'], ['saveDebugLog'], ['openExtensionFolder'], ['quit']]);
 });
 
 function withUpdate(update) {

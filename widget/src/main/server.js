@@ -7,7 +7,7 @@ const ALLOWED_ORIGIN_PREFIX = 'chrome-extension://';
 // are closed with 1008; anything bigger than this is cut off by ws itself (code 1009).
 const MAX_PAYLOAD = 16384;
 
-function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconnect }) {
+function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconnect, extensionVersion }) {
   return new Promise((resolve, reject) => {
     const authed = new Map(); // ws -> stale timer
 
@@ -42,6 +42,7 @@ function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconne
     }
 
     wss.on('connection', (ws) => {
+      let greeted = false;
       ws.on('message', (data) => {
         const msg = validateMessage(data.toString(), token);
         if (msg === null) {
@@ -50,6 +51,11 @@ function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconne
           return;
         }
         armStale(ws);
+        // Only a client that proved it has the token learns which extension version we ship.
+        if (extensionVersion && !greeted) {
+          greeted = true;
+          ws.send(JSON.stringify({ type: 'hello', extensionVersion }));
+        }
         try {
           onMessage(msg);
         } catch (err) {

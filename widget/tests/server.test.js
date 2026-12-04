@@ -117,3 +117,28 @@ test('server reports it listens on 127.0.0.1', async (t) => {
   const { server } = await start(t);
   assert.equal(server.host, '127.0.0.1');
 });
+
+test('hello with the bundled extension version is sent once, after the first valid message', async (t) => {
+  const { server } = await start(t, { extensionVersion: '9.9.9' });
+  const ws = await connect(server);
+  const got = [];
+  ws.on('message', (d) => got.push(JSON.parse(d.toString())));
+  await wait(60);
+  assert.deepEqual(got, [], 'nothing before the client proves it has the token');
+  ws.send(trackMsg());
+  ws.send(trackMsg({ position: 13 }));
+  await wait(100);
+  assert.deepEqual(got, [{ type: 'hello', extensionVersion: '9.9.9' }]);
+  ws.close();
+});
+
+test('no hello is sent when no extension version is configured', async (t) => {
+  const { server } = await start(t);
+  const ws = await connect(server);
+  const got = [];
+  ws.on('message', (d) => got.push(d.toString()));
+  ws.send(trackMsg());
+  await wait(100);
+  assert.deepEqual(got, []);
+  ws.close();
+});
