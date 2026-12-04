@@ -1,86 +1,115 @@
 # YT Music Widget
 
-วิดเจ็ตการ์ด "กำลังเล่น" สำหรับ YouTube Music บน Windows 10 ลอยอยู่บนเดสก์ท็อป เลือกมุมได้ ซ่อน/แสดงได้
-A glass "now playing" card for YouTube Music on Windows 10. Pick a screen corner, show or hide it.
+การ์ด "กำลังเล่น" ลอยบนเดสก์ท็อป แสดงเพลงที่กำลังเล่นใน YouTube Music (ภาพปก ชื่อเพลง ศิลปิน เวลา) ใช้กับ **Windows 10 + Opera**
+A small glass "now playing" card for YouTube Music on Windows 10 + Opera.
 
-มี 2 ส่วน / Two parts:
+มี 2 ส่วนที่ทำงานคู่กัน:
 
-- `widget/` แอป Electron (ตัววิดเจ็ต) / the Electron widget app
-- `extension/` ส่วนขยาย Opera อ่านเพลงจากแท็บ music.youtube.com เท่านั้น / Opera extension that reads only the music.youtube.com tab
+| ส่วน | หน้าที่ |
+|---|---|
+| **วิดเจ็ต** (โปรแกรมบนเครื่อง) | วาดการ์ดบนหน้าจอ |
+| **ส่วนขยาย Opera** | อ่านว่าเล่นเพลงอะไรอยู่ แล้วส่งให้วิดเจ็ต |
 
-ส่วนขยายส่งข้อมูลเข้าแอปผ่านพอร์ตในเครื่อง (`127.0.0.1:47821`) เท่านั้น ต้องมี pairing token ตรงกันจึงรับข้อมูล
-The extension talks to the app over `127.0.0.1:47821` only, and the pairing token must match.
+ข้อมูลวิ่งอยู่ในเครื่องคุณเท่านั้น (`127.0.0.1`) ไม่ส่งออกอินเทอร์เน็ต และต้องใส่รหัสจับคู่ (token) ให้ตรงกันถึงจะคุยกันได้
 
-## ติดตั้ง / Install
+---
 
-### 1. วิดเจ็ต / Widget
+## ติดตั้ง (ทำครั้งเดียว ประมาณ 3 นาที)
 
-ดาวน์โหลด `YT-Music-Widget-Setup-<เวอร์ชัน>.exe` จากหน้า [Releases](https://github.com/Thxnxt/YT-Music-Widget/releases) แล้วดับเบิลคลิก (ติดตั้งให้ผู้ใช้ปัจจุบัน ไม่ต้องใช้สิทธิ์ admin) / Download the installer from the Releases page and run it. (ไฟล์ไม่ได้เซ็นชื่อ Windows SmartScreen อาจเตือน "unknown publisher" ให้กด More info → Run anyway)
+### ขั้นที่ 1: ติดตั้งวิดเจ็ต
 
-รันจากซอร์สโค้ด / Run from source (ต้องมี [Node.js](https://nodejs.org) LTS) ในโฟลเดอร์ `widget`:
+1. เปิดหน้า [Releases](https://github.com/Thxnxt/YT-Music-Widget/releases)
+2. ที่เวอร์ชันบนสุด หา **Assets** แล้วกดไฟล์ `YT-Music-Widget-Setup-….exe` เพื่อดาวน์โหลด
+3. ดับเบิลคลิกไฟล์ที่โหลดมา
+4. ถ้า Windows ขึ้นหน้าสีฟ้า "Windows protected your PC": กด **More info** แล้วกด **Run anyway** (ขึ้นเพราะโปรแกรมไม่ได้ซื้อใบรับรอง ไม่ใช่ไวรัส)
+
+เปิดแล้วจะมีไอคอนวิดเจ็ตที่ **system tray** (มุมขวาล่างข้างนาฬิกา ถ้าไม่เห็นให้กดลูกศร ^ เพื่อขยาย)
+
+### ขั้นที่ 2: เอาส่วนขยายใส่ Opera
+
+1. **คลิกขวาที่ไอคอนวิดเจ็ตที่ tray → Open extension folder** จะมีหน้าต่างโฟลเดอร์เปิดขึ้น (เก็บหน้าต่างนี้ไว้ก่อน)
+2. เปิด Opera แล้วพิมพ์ `opera://extensions` ที่แถบที่อยู่
+3. เปิดสวิตช์ **โหมดนักพัฒนา** (Developer mode) มุมขวาบน
+4. กดปุ่ม **โหลดส่วนขยายที่แตกไฟล์แล้ว** (Load unpacked)
+5. เลือกโฟลเดอร์ที่เปิดไว้ในข้อ 1 แล้วกดเลือกโฟลเดอร์
+
+> **สำคัญ:** ต้องโหลดจากโฟลเดอร์ที่เมนู "Open extension folder" เปิดให้เท่านั้น เพราะวิดเจ็ตจะอัปเดตไฟล์ในโฟลเดอร์นี้ให้เองทุกครั้งที่ออกเวอร์ชันใหม่ อย่าย้ายหรือลบโฟลเดอร์นี้
+
+### ขั้นที่ 3: จับคู่ด้วย token (ทำครั้งเดียว)
+
+1. คลิกขวาไอคอนที่ tray → **Copy pairing token** (คัดลอกรหัสไว้ในคลิปบอร์ดแล้ว)
+2. ที่ `opera://extensions` หา **YT Music Widget Bridge** → กด **รายละเอียด** → กด **ตัวเลือกส่วนขยาย** (Extension options)
+3. กดวาง (`Ctrl+V`) ลงในช่อง แล้วกด **Save**
+
+### ขั้นที่ 4: ลองใช้
+
+เปิด [music.youtube.com](https://music.youtube.com) แล้วเล่นเพลง การ์ดจะโผล่ที่มุมจอภายในไม่กี่วินาที จบแล้ว
+
+---
+
+## อัปเดต
+
+**ไม่ต้องทำอะไร** วิดเจ็ตเช็กเวอร์ชันใหม่เองและโหลดเบื้องหลัง จะติดตั้งตอนปิดโปรแกรม หรือกดเองได้ที่ tray → **Restart to update** (ถ้าอยากเช็กทันที: tray → **Check for updates**)
+
+ส่วนขยายอัปเดตตามอัตโนมัติ ไม่ต้องกดปุ่มอัปเดตใน Opera และ **ไม่ต้องวาง token ใหม่**
+
+ถ้าเคยติดตั้งแบบเก่า (v0.2.3 หรือก่อนหน้า) ให้ทำขั้นที่ 2 และ 3 ใหม่อีกครั้งเดียว โดยลบส่วนขยายตัวเก่าออกก่อน
+
+---
+
+## วิธีใช้
+
+คลิกขวาไอคอนที่ tray:
+
+| เมนู | ทำอะไร |
+|---|---|
+| **Show widget** | ติ๊กเพื่อแสดง เอาติ๊กออกเพื่อซ่อน (หรือกด `Ctrl+Alt+M`) |
+| **Corner** | เลือกมุมจอ: บนซ้าย บนขวา ล่างซ้าย ล่างขวา |
+| **Copy pairing token** | คัดลอกรหัสจับคู่ |
+| **Check for updates** | เช็กเวอร์ชันใหม่ |
+| **Save debug log** | เซฟไฟล์บันทึกการทำงาน ไว้ส่งให้ผู้พัฒนาเวลามีปัญหา |
+| **Open extension folder** | เปิดโฟลเดอร์ส่วนขยาย |
+| **Quit** | ปิดวิดเจ็ต |
+
+รายละเอียดเล็กน้อย:
+- เอาเมาส์ไปชี้การ์ด การ์ดจะจางลง และคลิกทะลุไปโดนหน้าต่างด้านหลังได้
+- ถ้าชื่อเพลงหรือศิลปินยาว ตัวหนังสือจะเลื่อนให้อ่าน
+- ถ้าหยุดเพลงชั่วคราว การ์ดยังอยู่ ถ้าปิดแท็บหรือปิดส่วนขยาย การ์ดจะซ่อนเอง
+- ค่าตั้ง (มุม, แสดง/ซ่อน, token) เก็บในโฟลเดอร์ `%APPDATA%\YT Music Widget` (หรือ `ytm-widget`) ไฟล์ `settings.json`
+
+---
+
+## แก้ปัญหา
+
+| อาการ | ลองทำ |
+|---|---|
+| การ์ดไม่ขึ้นเลย | 1) วิดเจ็ตเปิดอยู่ไหม (มีไอคอนที่ tray) 2) วาง token แล้วหรือยัง (ต้องคัดลอกจาก tray → Copy pairing token ล่าสุด) 3) กำลังเล่นเพลงในแท็บ music.youtube.com อยู่ไหม 4) ลอง reload แท็บ YouTube Music หนึ่งครั้ง |
+| เปิดวิดเจ็ตแล้วขึ้นว่าพอร์ต 47821 ถูกใช้อยู่ | มีวิดเจ็ตเปิดซ้อนอยู่ (ดู tray) หรือมีโปรแกรมอื่นใช้พอร์ตนี้ ปิดตัวเก่าก่อน |
+| ส่วนขยายไม่รีโหลดตัวเองหลังอัปเดต | ตรวจว่าโหลดจากโฟลเดอร์ "Open extension folder" จริง ถ้าไม่ใช่ ให้ลบแล้วทำขั้นที่ 2 ใหม่ |
+| เวลาในการ์ดไม่ตรงกับ YouTube Music | tray → **Save debug log** แล้วส่งไฟล์ให้ผู้พัฒนา |
+| ชื่อเพลงเป็นกล่อง ☐ | ฟอนต์ไทยของระบบหาย ส่งภาพหน้าจอให้ผู้พัฒนา |
+| Windows เตือนตอนติดตั้ง | ปกติ กด More info → Run anyway |
+
+---
+
+## สำหรับผู้พัฒนา
+
+รันจากซอร์ส (ต้องมี [Node.js](https://nodejs.org) LTS) ในโฟลเดอร์ `widget`:
 
 ```
 npm install
 npm start
 ```
 
-สร้างตัวติดตั้งเอง / Build yourself (บน Windows): `npm run dist` (installer) หรือ `npm run dist:portable` (portable exe — ไม่อัปเดตอัตโนมัติ / no auto-update)
+ดูหน้าตาโดยไม่ต้องมีส่วนขยาย: `npm start -- --mock` (หรือ `--mock=long` สำหรับชื่อเพลงยาว)
 
-เมื่อเปิดแล้วจะมีไอคอนที่ system tray (มุมล่างขวาข้างนาฬิกา อาจต้องกดลูกศรเพื่อขยาย)
-
-### 2. ส่วนขยาย Opera / Opera extension
-
-1. เปิด `opera://extensions`
-2. เปิด **Developer mode** (โหมดนักพัฒนา)
-3. คลิกขวาไอคอนวิดเจ็ตที่ tray → **Open extension folder** แล้วกด **Load unpacked** เลือกโฟลเดอร์ที่เปิดขึ้น (ทำครั้งเดียว วิดเจ็ตจะอัปเดตไฟล์ในโฟลเดอร์นี้ให้เอง) / Tray → **Open extension folder**, then **Load unpacked** and pick that folder (once; the widget keeps it up to date)
-4. คลิกขวาไอคอนวิดเจ็ตที่ tray → **Copy pairing token**
-5. เปิดหน้า Options ของส่วนขยาย (opera://extensions → รายละเอียดของ YT Music Widget Bridge → Extension options) วาง token แล้วกด **Save**
-
-## อัปเดต / Updating
-
-- ติดตั้ง v0.2 ครั้งแรกต้องทำเอง: ปิดโปรแกรม .exe แบบพกพาตัวเก่าและลบทิ้ง (ใช้พอร์ต 47821 และ single-instance lock ร่วมกัน) แล้วติดตั้งจากหน้า Releases — token เดิมยังใช้ได้ / First v0.2 install is manual: close and remove the old portable exe, then run the installer from Releases (your token is kept).
-- เวอร์ชันถัดไปอัปเดตเอง: แอปเช็กใน GitHub Releases เป็นระยะ ดาวน์โหลดเบื้องหลัง และติดตั้งเมื่อปิดแอป หรือกด tray → **Restart to update** / Later versions update themselves; install happens when the app quits or from tray **Restart to update**. You can also use tray **Check for updates**.
-- ส่วนขยายอัปเดตเอง: ตัวติดตั้งวิดเจ็ตมีส่วนขยายมาด้วย พออัปเดตวิดเจ็ตก็จะวางไฟล์ใหม่ในโฟลเดอร์เดิม แล้วส่วนขยายรีโหลดตัวเองเมื่อเชื่อมต่อกับวิดเจ็ต (ไม่ต้องคัดลอก token ใหม่ ไม่ต้องกดอัปเดตที่หน้า extensions) ข้อแม้: ต้องโหลดจากโฟลเดอร์ที่ tray → Open extension folder เปิดให้ / The extension ships inside the installer; each widget update refreshes that folder and the extension reloads itself. This only works if you loaded the extension from the folder that tray → Open extension folder opens.
-- ถ้าเวลาแสดงผิด: tray → **Save debug log** แล้วส่งไฟล์ให้ผู้พัฒนา / If the time looks wrong, use tray **Save debug log** and send the file.
-
-## ใช้งาน / Usage
-
-- เมนู tray: **Show widget** (ติ๊กเพื่อแสดง/ซ่อน), **Corner** (บนซ้าย บนขวา ล่างซ้าย ล่างขวา), **Copy pairing token**, **Check for updates**, **Save debug log**, **Open extension folder**, **Quit**
-- ปุ่มลัด `Ctrl+Alt+M` สลับแสดง/ซ่อน
-- วิดเจ็ตซ่อนตัวเองเมื่อไม่มีแท็บเพลงที่รายงานอยู่ หรือส่วนขยายไม่ได้เชื่อมต่อ (ถ้าแค่หยุดเพลงชั่วคราว การ์ดจะยังอยู่และ equalizer หยุดขยับ) และคลิกทะลุได้ ไม่รบกวนหน้าต่างอื่น
-- การตั้งค่า (มุม แสดง/ซ่อน token) เก็บไว้ในโฟลเดอร์ข้อมูลแอป (โฟลเดอร์ใน `%APPDATA%` ชื่อ `ytm-widget` หรือ `YT Music Widget` ไฟล์ `settings.json`)
-
-## แก้ปัญหา / Troubleshooting
-
-| อาการ | สิ่งที่ลอง |
-|---|---|
-| วิดเจ็ตไม่ขึ้นเลย | เปิดแอปวิดเจ็ตอยู่ไหม, วาง token ในส่วนขยายแล้วหรือยัง (ต้องตรงกับ tray → Copy pairing token), เล่นเพลงในแท็บ music.youtube.com หรือยัง |
-| ขึ้นข้อความว่าพอร์ต 47821 ถูกใช้อยู่ | มีแอปอื่นใช้พอร์ตนี้ หรือเปิดวิดเจ็ตซ้อนสองตัว |
-| token ถูกแต่ยังไม่ขึ้น | ลอง reload แท็บ YouTube Music หนึ่งครั้ง. ถ้ายังไม่ขึ้น อาจเป็นเพราะ Opera แจ้ง origin ของส่วนขยายต่างจาก `chrome-extension://` (ดู `widget/src/main/server.js`) หรือส่วนขยายอ่านข้อมูลเพลงไม่ได้ (ดูหมายเหตุด้านล่าง) กรุณารายงานกลับ |
-| ชื่อเพลงภาษาไทยเป็นกล่อง | ฟอนต์ไทยของระบบ (Leelawadee UI / Tahoma) ไม่ถูกใช้ รายงานกลับพร้อมภาพหน้าจอ |
-
-หมายเหตุสำหรับผู้พัฒนา: `extension/content.js` อ่าน `navigator.mediaSession` จาก isolated world ของ content script ถ้า Opera อ่าน metadata ไม่ได้ ให้ย้ายการอ่านไปไว้ใน content script แบบ `"world": "MAIN"` แล้วส่งต่อด้วย `window.postMessage`
-
-## ทดสอบ / Tests
+ทดสอบ:
 
 ```
 cd widget && npm test
 node --test extension/tests/*.test.js
 ```
 
-ดูหน้าตาโดยไม่ต้องมีส่วนขยาย: `npm start -- --mock` (หรือ `--mock=long` สำหรับชื่อเพลงยาว)
+สร้างตัวติดตั้งบน Windows: `npm run dist` (ออกเวอร์ชันจริงทำผ่าน GitHub Actions: push โค้ดที่ขึ้นเลขเวอร์ชันใหม่ใน `widget/package.json` และ `extension/manifest.json` ระบบจะสร้าง Release พร้อม `.exe`, `latest.yml`, `ytm-extension.zip` ให้เอง)
 
-## เช็กลิสต์ทดสอบบน Windows 10 + Opera / Windows acceptance checklist
-
-ลองตามลำดับแล้วรายงานข้อที่ไม่ผ่านกลับมา:
-
-1. เปิดวิดเจ็ต ไอคอน tray ขึ้น คัดลอก token แล้ววางในตัวเลือกของส่วนขยาย
-2. เล่นเพลงใน music.youtube.com: วิดเจ็ตขึ้นที่มุมล่างขวาภายในไม่กี่วินาที ภาพปก ชื่อเพลง ศิลปินถูกต้อง และเวลาเดินตามจริง
-3. หยุดเพลง: แท่ง equalizer และเวลาหยุด เลื่อนตำแหน่งเพลง: เวลากระโดดตามภายใน ~2 วินาที
-4. เปิดวิดีโอ YouTube ธรรมดาในอีกแท็บแล้วเล่น: วิดเจ็ตต้องไม่เปลี่ยน
-5. เลือกแต่ละมุมจากเมนู tray: วิดเจ็ตย้ายตาม จำค่าหลังปิดเปิดใหม่ และไม่ทับแถบงาน (ลองย้ายแถบงานไปขอบอื่นด้วย)
-6. `Ctrl+Alt+M` และ tray → Show widget ซ่อน/แสดงได้; คลิกทะลุวิดเจ็ตได้; ไม่โผล่ใน Alt-Tab หรือแถบงาน
-7. ปิดแท็บ YouTube Music: วิดเจ็ตซ่อน. ปิดวิดเจ็ตแล้วเปิดใหม่ขณะเพลงเล่น: ขึ้นอีกครั้งภายใน ~15 วินาทีโดยไม่ต้อง reload หน้า
-8. เล่นเพลงที่ชื่อเป็นภาษาไทย (หรือญี่ปุ่น): แสดงผลเป็นตัวอักษรปกติ ไม่เป็นกล่อง และชื่อยาวถูกตัดด้วย "…" ไม่ดันเลย์เอาต์
-9. เล่นเพลงที่ชื่อหรือรายชื่อศิลปินยาวมาก (เกิน 1,500 ตัวอักษร เช่น พอดแคสต์หรืออัลบั้มรวม): วิดเจ็ตต้องยังแสดงผล ไม่หายไปหรือกระพริบ
-10. ปิดแท็บ YouTube Music แบบบังคับ (Task Manager ของ Opera → End process) ขณะเพลงเล่น: วิดเจ็ตต้องซ่อนภายในประมาณ 90 วินาที ไม่ค้างเป็นเพลงเก่า
+หมายเหตุ: ส่วนขยายอ่านชื่อเพลงจาก `navigator.mediaSession` และเวลาจากแถบเล่นของหน้า YouTube Music (เพราะ YouTube Music ต่อเพลงเป็นวิดีโอก้อนเดียวต่อเนื่อง เวลาของ `<video>` จึงเป็นเวลาสะสม) ถ้า YouTube เปลี่ยนหน้าเว็บ ให้ดู `extension/lib/snapshot.js` และ `extension/content.js`
