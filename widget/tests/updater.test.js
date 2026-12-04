@@ -111,3 +111,11 @@ test('stop clears the timers', () => {
   u.stop();
   assert.ok(timers.cleared.includes('i1'));
 });
+
+test('isUpdaterEnabled: only for an installed (not portable, not mock) packaged app', () => {
+  const { isUpdaterEnabled } = require('../src/main/updater');
+  assert.equal(isUpdaterEnabled({ isPackaged: true, mock: false, env: {} }), true);
+  assert.equal(isUpdaterEnabled({ isPackaged: false, mock: false, env: {} }), false);
+  assert.equal(isUpdaterEnabled({ isPackaged: true, mock: true, env: {} }), false);
+  assert.equal(isUpdaterEnabled({ isPackaged: true, mock: false, env: { PORTABLE_EXECUTABLE_DIR: 'C:\\x' } }), false);
+});
