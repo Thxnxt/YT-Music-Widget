@@ -39,7 +39,14 @@ html, body {
   transition: opacity 150ms ease;
 }
 body.hover .bar {
-  opacity: 0.25;
+  opacity: var(--hover-opacity, 0.25);
+}
+/* move mode: the card takes the mouse so it can be dragged, and never fades */
+body.moving .bar {
+  opacity: 1;
+  outline: 2px dashed rgba(255, 255, 255, 0.75);
+  outline-offset: -3px;
+  cursor: move;
 }
 
 .bar-blur {
@@ -71,7 +78,7 @@ body.hover .bar {
   min-width: 0;
 }
 
-.info { background: rgba(40, 10, 10, 0.7); }
+.info { background: var(--info-bg, rgba(40, 10, 10, 0.7)); }
 .panel-blur {
   position: absolute;
   inset: -24px;
@@ -114,7 +121,7 @@ body.hover .bar {
 .artist:empty, .artist:has(> .marquee-track:empty) { display: none; }
 
 .timing {
-  background: rgba(8, 8, 8, 0.88);
+  background: var(--timing-bg, rgba(8, 8, 8, 0.88));
   padding: 15px 18px 0;
   display: flex;
   flex-direction: column;
@@ -140,7 +147,7 @@ body.hover .bar {
   width: 3px;
   height: 100%;
   border-radius: 2px;
-  background: #fff;
+  background: var(--accent-light, #fff);
   transform: scaleY(0.25);
   animation: eq 800ms ease-in-out infinite alternate;
   animation-play-state: paused;
@@ -167,7 +174,7 @@ body.playing .eq i { animation-play-state: running; }
   height: 100%;
   width: 0%;
   border-radius: inherit;
-  background: #fff;
+  background: var(--accent-light, #fff);
 }
 
 img:not([src]) { display: none; }

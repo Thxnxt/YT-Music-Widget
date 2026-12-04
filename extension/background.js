@@ -8,6 +8,9 @@ const PING_MS = 20000;
 const STALE_TAB_MS = globalThis.YTM_STALE_TAB_MS || 90000;
 const SWEEP_MS = Math.min(10000, Math.max(50, STALE_TAB_MS / 3));
 
+// reported to the widget so its tray can tell when the loaded extension is older than the one it ships
+const EXT_VERSION = chrome.runtime.getManifest().version;
+
 const tabs = new Map(); // tabId -> {snapshot, updatedAt}
 let ws = null;
 let token = '';
@@ -23,7 +26,7 @@ async function loadToken() {
 function currentMessage() {
   const entries = [...tabs].map(([tabId, e]) => ({ tabId, snapshot: e.snapshot, updatedAt: e.updatedAt }));
   const snapshot = pickActive(entries);
-  return snapshot ? { type: 'track', token, ...snapshot } : { type: 'clear', token };
+  return snapshot ? { type: 'track', token, ext: EXT_VERSION, ...snapshot } : { type: 'clear', token, ext: EXT_VERSION };
 }
 
 function pushState() {
@@ -52,7 +55,7 @@ function connect() {
     pushState();
     stopPing();
     pingTimer = setInterval(() => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', token }));
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', token, ext: EXT_VERSION }));
     }, PING_MS);
   };
   socket.onclose = () => {

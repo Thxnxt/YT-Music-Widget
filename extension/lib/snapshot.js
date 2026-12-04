@@ -92,7 +92,11 @@
   const SETTLE_MAX_WAIT_MS = 2000;
   function titleChangeSettled(prevSent, next, waitedMs) {
     if (!prevSent || prevSent.title === next.title) return true;
-    return next.position <= SETTLE_POSITION_S || waitedMs >= SETTLE_MAX_WAIT_MS;
+    if (waitedMs >= SETTLE_MAX_WAIT_MS) return true;
+    // the player bar can still show the previous song's length for a moment after the title changed
+    const num = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0;
+    const staleDuration = num(next.duration) && num(prevSent.duration) && next.duration === prevSent.duration;
+    return next.position <= SETTLE_POSITION_S && !staleDuration;
   }
 
   // The page can hold more than one <video> (preloaded next song, a leftover from the previous one),

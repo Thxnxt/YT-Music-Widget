@@ -30,6 +30,7 @@ if (document.fonts) {
 }
 
 let track = null;
+let moving = false;
 
 function setCover(url) {
   for (const img of els.imgs) {
@@ -51,11 +52,26 @@ function reportDisplay() {
   window.widget.reportDisplay({ title: track.title, elapsed: els.elapsed.textContent, duration: els.total.textContent });
 }
 
+const ACCENT_PROPS = ['--info-bg', '--timing-bg', '--accent-light'];
+
+function applyAccent(rgb) {
+  const style = document.documentElement.style;
+  const vars = rgb ? window.Accent.accentVars(rgb) : {};
+  for (const name of ACCENT_PROPS) {
+    if (vars[name]) style.setProperty(name, vars[name]);
+    else style.removeProperty(name);
+  }
+}
+
 function render() {
   if (!track) {
     document.body.classList.remove('playing');
-    titleMarquee.setText('');
-    artistMarquee.setText('');
+    // in move mode the card is shown even with no music so it can be placed
+    titleMarquee.setText(moving ? 'Drag to move' : '');
+    artistMarquee.setText(moving ? 'ลากเพื่อย้ายตำแหน่ง' : '');
+    els.elapsed.textContent = formatTime(0);
+    els.total.textContent = formatTime(0);
+    els.fill.style.width = '0%';
     setCover('');
     return;
   }
@@ -73,6 +89,21 @@ window.widget.onTrack((t) => {
 });
 
 window.widget.onHover((hovered) => document.body.classList.toggle('hover', hovered));
+window.widget.onAccent(applyAccent);
+window.widget.onHoverOpacity((v) => {
+  if (v >= 0.1 && v <= 1) document.documentElement.style.setProperty('--hover-opacity', String(v));
+});
+window.widget.onMoveMode((on) => {
+  moving = on;
+  document.body.classList.toggle('moving', on);
+  render();
+});
+document.addEventListener('mousedown', (e) => {
+  if (moving && e.button === 0) window.widget.dragStart();
+});
+window.addEventListener('mouseup', () => {
+  if (moving) window.widget.dragEnd();
+});
 
 setInterval(tick, 500);
 setInterval(reportDisplay, 2000);

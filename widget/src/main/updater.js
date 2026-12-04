@@ -61,4 +61,9 @@ function createUpdater({
   return { start, stop, checkNow, restartToUpdate, getState: () => state };
 }
 
-module.exports = { createUpdater };
+// The portable build cannot update itself (electron-builder sets PORTABLE_EXECUTABLE_DIR when it runs).
+function isUpdaterEnabled({ isPackaged, mock, env }) {
+  return Boolean(isPackaged) && !mock && !(env && env.PORTABLE_EXECUTABLE_DIR);
+}
+
+module.exports = { createUpdater, isUpdaterEnabled };
