@@ -199,3 +199,10 @@ test('buildSnapshot uses the page timeline instead of the video element when giv
   assert.equal(s.duration, 280);
   assert.equal(s.playing, true);
 });
+
+test('titleChangeSettled: a new title that still carries the previous song length is held until the length changes (or the wait ends)', () => {
+  const a = { title: 'A', position: 100, duration: 200 };
+  assert.equal(titleChangeSettled(a, { title: 'B', position: 0.4, duration: 200 }, 0), false, 'stale duration held');
+  assert.equal(titleChangeSettled(a, { title: 'B', position: 0.4, duration: 187 }, 0), true, 'new duration released');
+  assert.equal(titleChangeSettled(a, { title: 'B', position: 0.4, duration: 200 }, 2000), true, 'same length is legitimate, released after the wait');
+});

@@ -209,3 +209,18 @@ test('after install or update the content script is injected into open YouTube M
     JSON.stringify([[5, ['lib/snapshot.js', 'content.js']], [7, ['lib/snapshot.js', 'content.js']]]),
   );
 });
+
+test('every message the extension sends reports its own version', async (t) => {
+  const port = await freePort();
+  const messages = [];
+  const server = await createServer({ port, token: TOKEN, onMessage: (m) => messages.push(m), onDisconnect() {} });
+  t.after(() => server.close());
+  const { handlers, snap } = loadBackground(t, port, { RUNNING_VERSION: '0.3.0' });
+  await new Promise((r) => setTimeout(r, 300));
+  snap(1, 'Versioned', true);
+  await until(() => messages.at(-1)?.title === 'Versioned');
+  assert.equal(messages.at(-1).ext, '0.3.0');
+  handlers.removed(1);
+  await until(() => messages.at(-1)?.type === 'clear');
+  assert.equal(messages.at(-1).ext, '0.3.0');
+});
