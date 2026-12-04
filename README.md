@@ -32,7 +32,7 @@ npm start
 
 1. เปิด `opera://extensions`
 2. เปิด **Developer mode** (โหมดนักพัฒนา)
-3. กด **Load unpacked** แล้วเลือกโฟลเดอร์ `extension`
+3. คลิกขวาไอคอนวิดเจ็ตที่ tray → **Open extension folder** แล้วกด **Load unpacked** เลือกโฟลเดอร์ที่เปิดขึ้น (ทำครั้งเดียว วิดเจ็ตจะอัปเดตไฟล์ในโฟลเดอร์นี้ให้เอง) / Tray → **Open extension folder**, then **Load unpacked** and pick that folder (once; the widget keeps it up to date)
 4. คลิกขวาไอคอนวิดเจ็ตที่ tray → **Copy pairing token**
 5. เปิดหน้า Options ของส่วนขยาย (opera://extensions → รายละเอียดของ YT Music Widget Bridge → Extension options) วาง token แล้วกด **Save**
 
@@ -40,12 +40,12 @@ npm start
 
 - ติดตั้ง v0.2 ครั้งแรกต้องทำเอง: ปิดโปรแกรม .exe แบบพกพาตัวเก่าและลบทิ้ง (ใช้พอร์ต 47821 และ single-instance lock ร่วมกัน) แล้วติดตั้งจากหน้า Releases — token เดิมยังใช้ได้ / First v0.2 install is manual: close and remove the old portable exe, then run the installer from Releases (your token is kept).
 - เวอร์ชันถัดไปอัปเดตเอง: แอปเช็กใน GitHub Releases เป็นระยะ ดาวน์โหลดเบื้องหลัง และติดตั้งเมื่อปิดแอป หรือกด tray → **Restart to update** / Later versions update themselves; install happens when the app quits or from tray **Restart to update**. You can also use tray **Check for updates**.
-- ส่วนขยายอัปเดตเอง**ไม่ได้** / The extension is updated manually: download `ytm-extension.zip` from the release, replace the extension folder, reload it in `opera://extensions`, then reload the YouTube Music tab.
+- ส่วนขยายอัปเดตเอง: ตัวติดตั้งวิดเจ็ตมีส่วนขยายมาด้วย พออัปเดตวิดเจ็ตก็จะวางไฟล์ใหม่ในโฟลเดอร์เดิม แล้วส่วนขยายรีโหลดตัวเองเมื่อเชื่อมต่อกับวิดเจ็ต (ไม่ต้องคัดลอก token ใหม่ ไม่ต้องกดอัปเดตที่หน้า extensions) ข้อแม้: ต้องโหลดจากโฟลเดอร์ที่ tray → Open extension folder เปิดให้ / The extension ships inside the installer; each widget update refreshes that folder and the extension reloads itself. This only works if you loaded the extension from the folder that tray → Open extension folder opens.
 - ถ้าเวลาแสดงผิด: tray → **Save debug log** แล้วส่งไฟล์ให้ผู้พัฒนา / If the time looks wrong, use tray **Save debug log** and send the file.
 
 ## ใช้งาน / Usage
 
-- เมนู tray: **Show widget** (ติ๊กเพื่อแสดง/ซ่อน), **Corner** (บนซ้าย บนขวา ล่างซ้าย ล่างขวา), **Copy pairing token**, **Check for updates**, **Save debug log**, **Quit**
+- เมนู tray: **Show widget** (ติ๊กเพื่อแสดง/ซ่อน), **Corner** (บนซ้าย บนขวา ล่างซ้าย ล่างขวา), **Copy pairing token**, **Check for updates**, **Save debug log**, **Open extension folder**, **Quit**
 - ปุ่มลัด `Ctrl+Alt+M` สลับแสดง/ซ่อน
 - วิดเจ็ตซ่อนตัวเองเมื่อไม่มีแท็บเพลงที่รายงานอยู่ หรือส่วนขยายไม่ได้เชื่อมต่อ (ถ้าแค่หยุดเพลงชั่วคราว การ์ดจะยังอยู่และ equalizer หยุดขยับ) และคลิกทะลุได้ ไม่รบกวนหน้าต่างอื่น
 - การตั้งค่า (มุม แสดง/ซ่อน token) เก็บไว้ในโฟลเดอร์ข้อมูลแอป (โฟลเดอร์ใน `%APPDATA%` ชื่อ `ytm-widget` หรือ `YT Music Widget` ไฟล์ `settings.json`)
