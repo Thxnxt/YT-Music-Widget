@@ -19,6 +19,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Discord listens on a unix socket file on Linux/macOS and on a named pipe on Windows
 const ipcPath = (dir) => (process.platform === 'win32' ? `\\\\.\\pipe\\ytm-test-${process.pid}-${Math.random().toString(16).slice(2)}` : path.join(dir, 'discord-ipc-0'));
 
+// The fake Discord server needs a unix socket, so these integration tests run on Linux/macOS only (the pure ones run everywhere)
+const ipcTest = process.platform === 'win32' ? test.skip : test;
+
 const CLIENT_ID = '123456789012345678';
 const track = (o = {}) => ({ title: 'Love Me', artist: 'JMSN', cover: 'https://x/a', position: 10, duration: 200, playing: true, ...o });
 
@@ -123,7 +126,7 @@ function presence(t, sock, extra = {}) {
   return p;
 }
 
-test('presence: handshakes with the application id, then sets the activity', async (t) => {
+ipcTest('presence: handshakes with the application id, then sets the activity', async (t) => {
   const { sock, seen } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
@@ -134,7 +137,7 @@ test('presence: handshakes with the application id, then sets the activity', asy
   assert.equal(seen.activities[0].details, 'Love Me');
 });
 
-test('presence: nothing connects while disabled or without an application id', async (t) => {
+ipcTest('presence: nothing connects while disabled or without an application id', async (t) => {
   const { sock, seen } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.update(track());
@@ -149,7 +152,7 @@ test('presence: nothing connects while disabled or without an application id', a
   assert.equal(seen.connections, 0);
 });
 
-test('presence: pausing clears the activity, resuming sets it again, rapid changes are throttled', async (t) => {
+ipcTest('presence: pausing clears the activity, resuming sets it again, rapid changes are throttled', async (t) => {
   const { sock, seen } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
@@ -169,7 +172,7 @@ test('presence: pausing clears the activity, resuming sets it again, rapid chang
   assert.equal(seen.activities[2], null);
 });
 
-test('presence: the same track re-sent by the extension does not cause another update', async (t) => {
+ipcTest('presence: the same track re-sent by the extension does not cause another update', async (t) => {
   const { sock, seen } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
@@ -182,7 +185,7 @@ test('presence: the same track re-sent by the extension does not cause another u
   assert.equal(seen.activities.length, 1);
 });
 
-test('presence: turning it off disconnects, which removes the presence in Discord', async (t) => {
+ipcTest('presence: turning it off disconnects, which removes the presence in Discord', async (t) => {
   const { sock, seen, clients } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
@@ -193,7 +196,7 @@ test('presence: turning it off disconnects, which removes the presence in Discor
   await until(() => clients.size === 0);
 });
 
-test('presence: Discord not running is retried later and works once it appears', async (t) => {
+ipcTest('presence: Discord not running is retried later and works once it appears', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-discord-late-'));
   const sock = ipcPath(dir);
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -223,7 +226,7 @@ test('presence: Discord not running is retried later and works once it appears',
   await until(() => activities.length === 1);
 });
 
-test('presence: reconnects after Discord restarts and shows the current song again', async (t) => {
+ipcTest('presence: reconnects after Discord restarts and shows the current song again', async (t) => {
   const { sock, seen, clients } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
@@ -235,7 +238,7 @@ test('presence: reconnects after Discord restarts and shows the current song aga
   assert.equal(seen.connections, 2);
 });
 
-test('presence: changing the application id reconnects with the new id', async (t) => {
+ipcTest('presence: changing the application id reconnects with the new id', async (t) => {
   const { sock, seen } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
