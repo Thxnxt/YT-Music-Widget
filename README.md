@@ -51,7 +51,7 @@ A small glass "now playing" card for YouTube Music on Windows 10 + Opera.
 
 ## อัปเดต
 
-**ไม่ต้องทำอะไร** วิดเจ็ตเช็กเวอร์ชันใหม่เองและโหลดเบื้องหลัง จะติดตั้งตอนปิดโปรแกรม หรือกดเองได้ที่ tray → **Restart to update** (อยากเช็กทันที: tray → **Check for updates**)
+**ไม่ต้องทำอะไร** วิดเจ็ตเช็กเวอร์ชันใหม่เองและโหลดเบื้องหลัง จะติดตั้งตอนปิดโปรแกรม หรือกดเองที่ tray → **Restart to update** (อยากเช็กทันที: tray → **Check for updates**)
 
 ส่วนขยายก็อัปเดตตามเอง ไม่ต้องกดอัปเดตใน Opera และ **ไม่ต้องวาง token ใหม่**
 
@@ -69,11 +69,24 @@ A small glass "now playing" card for YouTube Music on Windows 10 + Opera.
 | **Size** | ขนาดการ์ด เล็ก / กลาง / ใหญ่ |
 | **Opacity when hovered** | การ์ดจางแค่ไหนเวลาเอาเมาส์ไปชี้ (10% / 25% / 50% / ไม่จาง) |
 | **Start with Windows** | เปิดวิดเจ็ตให้เองตอนเปิดเครื่อง (เปิดไว้เป็นค่าเริ่มต้น) |
+| **Discord status** | โชว์บนโปรไฟล์ Discord ว่ากำลังฟังเพลงอะไร (ปิดไว้เป็นค่าเริ่มต้น ดูวิธีตั้งค่าด้านล่าง) |
+| **Set Discord Application ID** | วางเลข Application ID ที่คัดลอกไว้ (ใช้ครั้งเดียว) |
 | **Copy pairing token** | คัดลอกรหัสจับคู่ |
 | **Check for updates** | เช็กเวอร์ชันใหม่ |
 | **Save debug log** | เซฟไฟล์บันทึกการทำงาน ไว้ส่งให้ผู้พัฒนาเวลามีปัญหา |
 | **Open extension folder** | เปิดโฟลเดอร์ส่วนขยาย |
 | **Quit** | ปิดวิดเจ็ต |
+
+### โชว์เพลงบน Discord (Rich Presence)
+
+ทำครั้งเดียว ใช้เวลาประมาณ 3 นาที:
+
+1. เปิด [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** ตั้งชื่ออะไรก็ได้ (**ชื่อนี้จะโผล่เป็นข้อความ "Listening to ..." บนโปรไฟล์** เช่นตั้งว่า `YouTube Music`)
+2. ในหน้าแอป คัดลอก **Application ID** (เลขยาว 17-20 หลัก)
+3. คลิกขวาไอคอนวิดเจ็ตที่ tray → **Set Discord Application ID** (ต้องคัดลอกเลขไว้ก่อนกด)
+4. tray → ติ๊ก **Discord status**
+
+ต้องเปิดแอป Discord บนคอมไว้ (เวอร์ชันเว็บใช้ไม่ได้) เพลงที่หยุดหรือปิดแท็บ YouTube Music สถานะจะหายเอง และเพื่อนใน Discord จะเห็นเพลงที่คุณฟัง เลยปิดไว้เป็นค่าเริ่มต้น
 
 ### วิธีวางการ์ดตรงไหนก็ได้ (Custom)
 
@@ -81,12 +94,12 @@ A small glass "now playing" card for YouTube Music on Windows 10 + Opera.
 2. ลากการ์ดไปวางตำแหน่งที่ต้องการ พอปล่อยเมาส์ การ์ดจะล็อกตำแหน่งเอง กลับไปเป็นแบบคลิกทะลุ
 3. อยากย้ายอีก: tray → ติ๊ก **Move widget** แล้วลากใหม่
 
-รายละเอียดเล็กๆ น้อย:
+รายละเอียดเล็กๆ:
 - สีการ์ดเปลี่ยนตามสีของภาพปกอัลบั้มโดยอัตโนมัติ
 - เอาเมาส์ไปชี้การ์ด การ์ดจะจาง และคลิกทะลุไปโดนหน้าต่างด้านหลังได้
 - ชื่อเพลงหรือศิลปินยาว ตัวหนังสือจะเลื่อนให้อ่าน
 - หยุดเพลงชั่วคราว การ์ดยังอยู่ แต่ถ้าปิดแท็บหรือปิดส่วนขยาย การ์ดจะซ่อนเอง
-- ค่าตั้ง (มุม, แสดง/ซ่อน, token) เก็บในโฟลเดอร์ `%APPDATA%\YT Music Widget` (หรือ `ytm-widget`) ไฟล์ `settings.json`
+- ค่าตั้งเก็บในโฟลเดอร์ `%APPDATA%\YT Music Widget` (หรือ `ytm-widget`) ไฟล์ `settings.json`
 
 ---
 
@@ -98,6 +111,7 @@ A small glass "now playing" card for YouTube Music on Windows 10 + Opera.
 | เปิดวิดเจ็ตแล้วขึ้นว่าพอร์ต 47821 ถูกใช้อยู่ | มีวิดเจ็ตเปิดซ้อนอยู่ (ดู tray) หรือมีโปรแกรมอื่นใช้พอร์ตนี้ ปิดตัวเก่าก่อน |
 | ย้ายการ์ดไม่ได้ | ต้องเลือก **Corner → Custom** ก่อน แล้วค่อยลาก |
 | การ์ดไปอยู่นอกจอ (เช่น ถอดจอที่สอง) | tray → **Corner** → เลือกมุมใดก็ได้ แล้วเลือก **Custom** ใหม่ |
+| Discord ไม่ขึ้นสถานะ | ต้องเปิดแอป Discord บนคอมไว้ ตั้ง Application ID แล้วและติ๊ก Discord status แล้ว ถ้ายังไม่ขึ้น tray → **Save debug log** แล้วส่งไฟล์ให้ผู้พัฒนา |
 | เวลาในการ์ดไม่ตรงกับ YouTube Music | tray → **Save debug log** แล้วส่งไฟล์ให้ผู้พัฒนา |
 | ชื่อเพลงเป็นกล่อง ☐ | ฟอนต์ไทยของระบบหาย ส่งภาพหน้าจอให้ผู้พัฒนา |
 | Windows เตือนตอนติดตั้ง | ปกติ กด More info → Run anyway |
@@ -124,7 +138,7 @@ node --test extension/tests/*.test.js
 
 ออกเวอร์ชันใหม่: แก้เลขเวอร์ชันใน `widget/package.json` และ `extension/manifest.json` ให้ตรงกัน แล้ว push ขึ้น `main` ระบบ GitHub Actions จะสร้าง Release พร้อม `.exe`, `latest.yml` และ `ytm-extension.zip` ให้เอง
 
-หมายเหตุ: ส่วนขยายอ่านชื่อเพลงจาก `navigator.mediaSession` และเวลาจากแถบเล่นของหน้า YouTube Music (เพราะ YouTube Music ต่อเพลงเป็นวิดีโอก้อนเดียวต่อเนื่อง เวลาของ `<video>` จึงเป็นเวลาสะสม) ถ้า YouTube เปลี่ยนหน้าเว็บ ให้ดู `extension/lib/snapshot.js` และ `extension/content.js` สีการ์ดดึงจากภาพปกที่ฝั่งวิดเจ็ต (เฉพาะโฮสต์ของ YouTube) ดู `widget/src/main/cover-color.js`
+หมายเหตุ: ส่วนขยายอ่านชื่อเพลงจาก `navigator.mediaSession` และเวลาจากแถบเล่นของหน้า YouTube Music (เพราะ YouTube Music ต่อเพลงเป็นวิดีโอก้อนเดียวต่อเนื่อง เวลาของ `<video>` จึงเป็นเวลาสะสม) ถ้า YouTube เปลี่ยนหน้าเว็บ ให้ดู `extension/lib/snapshot.js` และ `extension/content.js` สีการ์ดดึงจากภาพปกที่ฝั่งวิดเจ็ต (เฉพาะโฮสต์ของ YouTube) ดู `widget/src/main/cover-color.js` ส่วน Discord ใช้ IPC ในเครื่องโดยตรง ดู `widget/src/main/discord.js`
 
 ### เช็กลิสต์ทดสอบบน Windows 10 + Opera
 
@@ -142,3 +156,4 @@ node --test extension/tests/*.test.js
 12. เพลงชื่อภาษาไทยหรือญี่ปุ่นแสดงปกติ ชื่อยาวมาก (เกิน 1,500 ตัวอักษร) การ์ดยังแสดงผล
 13. บังคับปิดแท็บ YouTube Music ขณะเพลงเล่น (Task Manager ของ Opera → End process): การ์ดซ่อนภายในประมาณ 90 วินาที
 14. ลบส่วนขยายออกจาก Opera: tray ขึ้น `Extension: not connected`; ใส่ token ผิด: ขึ้น `wrong pairing token`
+15. **Discord status**: ตั้ง Application ID แล้วติ๊ก เปิดแอป Discord เล่นเพลง: โปรไฟล์ขึ้น "Listening to" พร้อมชื่อเพลง ศิลปิน ปก และแถบเวลา; หยุดเพลง: สถานะหาย; ติ๊กออก: สถานะหาย
