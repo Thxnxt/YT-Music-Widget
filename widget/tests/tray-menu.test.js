@@ -13,7 +13,7 @@ function build(over = {}) {
   const rec = (name) => (...a) => calls.push([name, ...a]);
   const handlers = {
     setVisible: rec('setVisible'), setCorner: rec('setCorner'), setMoving: rec('setMoving'), setSize: rec('setSize'),
-    setHoverOpacity: rec('setHoverOpacity'), setAutoStart: rec('setAutoStart'), copyToken: rec('copyToken'),
+    setHoverOpacity: rec('setHoverOpacity'), setAutoStart: rec('setAutoStart'), setDiscord: rec('setDiscord'), pasteDiscordId: rec('pasteDiscordId'), copyToken: rec('copyToken'),
     saveDebugLog: rec('saveDebugLog'), openExtensionFolder: rec('openExtensionFolder'), checkUpdates: rec('checkUpdates'),
     restartToUpdate: rec('restartToUpdate'), quit: rec('quit'),
   };
@@ -25,7 +25,8 @@ const find = (t, label) => t.find((i) => i.label === label);
 test('menu order and labels', () => {
   const { labels } = build({ status: 'Extension: connected' });
   assert.deepEqual(labels, [
-    'Show widget', 'Corner', 'Move widget (drag the card)', 'Size', 'Opacity when hovered', 'Start with Windows', 'Copy pairing token',
+    'Show widget', 'Corner', 'Move widget (drag the card)', 'Size', 'Opacity when hovered', 'Start with Windows',
+    'Discord status (show what I am playing)', 'Set Discord Application ID (copy it first)', 'Copy pairing token',
     '---', 'Version 0.3.0', 'Extension: connected', 'Save debug log', 'Open extension folder', '---', 'Quit',
   ]);
 });
@@ -113,4 +114,15 @@ test('a very long update error is shortened so the tray menu stays readable', ()
   assert.ok(label.endsWith('…'));
   assert.equal(shorten('a\n\n b   c'), 'a b c');
   assert.equal(shorten(undefined), '');
+});
+
+test('Discord status is a checkbox bound to the setting; the id item says whether an id is set', () => {
+  const { t, calls } = build({ settings: { discord: true, discordClientId: '123456789012345678' } });
+  const box = find(t, 'Discord status (show what I am playing)');
+  assert.equal(box.type, 'checkbox');
+  assert.equal(box.checked, true);
+  box.click({ checked: false });
+  const idItem = find(t, 'Discord Application ID: set (paste a new one)');
+  idItem.click();
+  assert.deepEqual(calls, [['setDiscord', false], ['pasteDiscordId']]);
 });

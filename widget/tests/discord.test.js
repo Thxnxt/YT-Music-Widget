@@ -1,0 +1,258 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { OP, encodeFrame, createFrameParser, pipePaths, connectFirst, buildActivity, sameActivity, createDiscordPresence } = require('../src/main/discord');
+
+const until = async (fn, ms = 4000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (fn()) return;
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  assert.fail('condition not met in time');
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const CLIENT_ID = '123456789012345678';
+const track = (o = {}) => ({ title: 'Love Me', artist: 'JMSN', cover: 'https://x/a', position: 10, duration: 200, playing: true, ...o });
+
+test('frames round-trip and survive being split into small chunks', () => {
+  const got = [];
+  const parse = createFrameParser((op, p) => got.push([op, p]));
+  const bytes = Buffer.concat([encodeFrame(OP.HANDSHAKE, { v: 1 }), encodeFrame(OP.FRAME, { cmd: 'x', n: 'é' })]);
+  for (let i = 0; i < bytes.length; i += 3) parse(bytes.subarray(i, i + 3));
+  assert.deepEqual(got, [[0, { v: 1 }], [1, { cmd: 'x', n: 'é' }]]);
+});
+
+test('frame parser rejects an absurd length and broken JSON without throwing', () => {
+  let bad = 0;
+  const parse = createFrameParser(() => assert.fail('no frame expected'), () => bad++);
+  const head = Buffer.alloc(8);
+  head.writeUInt32LE(1, 0);
+  head.writeUInt32LE(0x7fffffff, 4);
+  parse(head);
+  const junk = Buffer.concat([Buffer.from([1, 0, 0, 0, 3, 0, 0, 0]), Buffer.from('{{{')]);
+  parse(junk);
+  assert.equal(bad, 2);
+});
+
+test('pipePaths: Windows named pipes 0-9, unix socket folders without duplicates', () => {
+  const win = pipePaths('win32', {});
+  assert.equal(win.length, 10);
+  assert.equal(win[0], '\\\\?\\pipe\\discord-ipc-0');
+  const unix = pipePaths('linux', { XDG_RUNTIME_DIR: '/run/user/1', TMPDIR: '/tmp' });
+  assert.equal(unix[0], '/run/user/1/discord-ipc-0');
+  assert.equal(new Set(unix).size, unix.length);
+});
+
+test('buildActivity: playing track becomes a listening activity with timestamps and cover', () => {
+  const a = buildActivity(track(), 1_000_000);
+  assert.equal(a.type, 2);
+  assert.equal(a.details, 'Love Me');
+  assert.equal(a.state, 'JMSN');
+  assert.deepEqual(a.timestamps, { start: 990_000, end: 1_190_000 });
+  assert.equal(a.assets.large_image, 'https://x/a');
+});
+
+test('buildActivity: paused, stopped or untitled gives no activity', () => {
+  assert.equal(buildActivity(track({ playing: false })), null);
+  assert.equal(buildActivity(null), null);
+  assert.equal(buildActivity(track({ title: '   ' })), null);
+});
+
+test('buildActivity: pads 1-character text, trims long text, drops bad or long covers, handles unknown duration', () => {
+  const a = buildActivity(track({ title: 'A', artist: 'B', cover: 'http://insecure/x' }), 5000);
+  assert.equal(a.details.length, 2);
+  assert.equal(a.state.length, 2);
+  assert.equal(a.assets, undefined);
+  assert.equal(buildActivity(track({ cover: 'https://x/' + 'a'.repeat(300) })).assets, undefined);
+  assert.equal([...buildActivity(track({ title: '😀'.repeat(300) })).details].length, 128);
+  assert.deepEqual(Object.keys(buildActivity(track({ duration: 0 }), 5000).timestamps), ['start']);
+  assert.equal(buildActivity(track({ artist: '' })).state, undefined);
+});
+
+test('sameActivity ignores small timestamp drift but notices a seek or a new song', () => {
+  const a = buildActivity(track(), 1_000_000);
+  assert.equal(sameActivity(a, buildActivity(track({ position: 12 }), 1_002_000)), true);
+  assert.equal(sameActivity(a, buildActivity(track({ position: 90 }), 1_002_000)), false);
+  assert.equal(sameActivity(a, buildActivity(track({ title: 'Other' }), 1_000_000)), false);
+  assert.equal(sameActivity(null, null), true);
+  assert.equal(sameActivity(a, null), false);
+});
+
+async function fakeDiscord(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-discord-'));
+  const sock = path.join(dir, 'discord-ipc-0');
+  const seen = { handshakes: [], activities: [], connections: 0 };
+  const clients = new Set();
+  const server = net.createServer((c) => {
+    seen.connections++;
+    clients.add(c);
+    c.on('error', () => {});
+    c.on(
+      'data',
+      createFrameParser((op, p) => {
+        if (op === OP.HANDSHAKE) {
+          seen.handshakes.push(p);
+          c.write(encodeFrame(OP.FRAME, { cmd: 'DISPATCH', evt: 'READY', data: {} }));
+        } else if (op === OP.FRAME && p.cmd === 'SET_ACTIVITY') {
+          seen.activities.push(p.args.activity || null);
+        }
+      }),
+    );
+    c.on('close', () => clients.delete(c));
+  });
+  await new Promise((r) => server.listen(sock, r));
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  return { sock, seen, clients };
+}
+
+function presence(t, sock, extra = {}) {
+  const p = createDiscordPresence({ connect: () => connectFirst([sock], net.createConnection), minIntervalMs: 120, reconnectMs: 100, ...extra });
+  t.after(() => p.stop());
+  return p;
+}
+
+test('presence: handshakes with the application id, then sets the activity', async (t) => {
+  const { sock, seen } = await fakeDiscord(t);
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => seen.activities.length === 1);
+  assert.deepEqual(seen.handshakes, [{ v: 1, client_id: CLIENT_ID }]);
+  assert.equal(seen.activities[0].details, 'Love Me');
+});
+
+test('presence: nothing connects while disabled or without an application id', async (t) => {
+  const { sock, seen } = await fakeDiscord(t);
+  const p = presence(t, sock);
+  p.update(track());
+  p.setEnabled(true); // no id yet
+  await wait(150);
+  p.setClientId('not-a-number');
+  await wait(150);
+  assert.equal(seen.connections, 0);
+  p.setEnabled(false);
+  p.setClientId(CLIENT_ID);
+  await wait(150);
+  assert.equal(seen.connections, 0);
+});
+
+test('presence: pausing clears the activity, resuming sets it again, rapid changes are throttled', async (t) => {
+  const { sock, seen } = await fakeDiscord(t);
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => seen.activities.length === 1);
+  const t0 = Date.now();
+  p.update(track({ playing: false }));
+  p.update(track({ title: 'Second', playing: true }));
+  p.update(track({ title: 'Third', playing: true }));
+  await until(() => seen.activities.length === 2);
+  assert.ok(Date.now() - t0 >= 80, 'second update was not throttled');
+  assert.equal(seen.activities[1].details, 'Third', 'only the latest state is sent');
+  await wait(150);
+  p.update(track({ title: 'Third', playing: false }));
+  await until(() => seen.activities.length === 3);
+  assert.equal(seen.activities[2], null);
+});
+
+test('presence: the same track re-sent by the extension does not cause another update', async (t) => {
+  const { sock, seen } = await fakeDiscord(t);
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => seen.activities.length === 1);
+  await wait(150);
+  p.update(track({ position: 10.4 }));
+  await wait(200);
+  assert.equal(seen.activities.length, 1);
+});
+
+test('presence: turning it off disconnects, which removes the presence in Discord', async (t) => {
+  const { sock, seen, clients } = await fakeDiscord(t);
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => seen.activities.length === 1);
+  p.setEnabled(false);
+  await until(() => clients.size === 0);
+});
+
+test('presence: Discord not running is retried later and works once it appears', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-discord-late-'));
+  const sock = path.join(dir, 'discord-ipc-0');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await wait(250); // a few failed attempts
+  const activities = [];
+  const clients = new Set();
+  const server = net.createServer((c) => {
+    clients.add(c);
+    c.on('error', () => {});
+    c.on(
+      'data',
+      createFrameParser((op, pl) => {
+        if (op === OP.HANDSHAKE) c.write(encodeFrame(OP.FRAME, { evt: 'READY' }));
+        else if (pl.cmd === 'SET_ACTIVITY') activities.push(pl.args.activity);
+      }),
+    );
+  });
+  await new Promise((r) => server.listen(sock, r));
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    server.close();
+  });
+  await until(() => activities.length === 1);
+});
+
+test('presence: reconnects after Discord restarts and shows the current song again', async (t) => {
+  const { sock, seen, clients } = await fakeDiscord(t);
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => seen.activities.length === 1);
+  for (const c of clients) c.destroy(); // Discord closed
+  await until(() => seen.activities.length === 2, 5000);
+  assert.equal(seen.connections, 2);
+});
+
+test('presence: changing the application id reconnects with the new id', async (t) => {
+  const { sock, seen } = await fakeDiscord(t);
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => seen.activities.length === 1);
+  p.setClientId('987654321098765432');
+  await until(() => seen.handshakes.length === 2);
+  assert.equal(seen.handshakes[1].client_id, '987654321098765432');
+});
+
+test('settings: discord defaults to off with no id, and a bad id is dropped', () => {
+  const { loadSettings } = require('../src/main/settings');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-set-')), 's.json');
+  assert.equal(loadSettings(f).discord, false);
+  assert.equal(loadSettings(f).discordClientId, '');
+  fs.writeFileSync(f, JSON.stringify({ discord: true, discordClientId: 'abc' }));
+  assert.equal(loadSettings(f).discordClientId, '');
+  fs.writeFileSync(f, JSON.stringify({ discord: true, discordClientId: '123456789012345678' }));
+  const s = loadSettings(f);
+  assert.equal(s.discord, true);
+  assert.equal(s.discordClientId, '123456789012345678');
+});
