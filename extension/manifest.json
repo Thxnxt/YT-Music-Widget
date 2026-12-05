@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArFV4vd1XVzVVW4iPZMuDmZSn30FPwv7S/eR8YDwF+33C/xvcbfjSIglwXEZUndGkh0GFtRpWSjrQWGZR6KHJbCURlGRrEpTz+D3TcOLXo8T+4IFhHYLTkyN+cQssgiGbgWtDxbn3xOO5m5cNodTTPAmaoDX8I1i3uXcvdqeZ+XZqiHDqaBEtZC3zweH5j6dVhuFxJakKoPpUnV+N0x8CxiZ5cpQTep2xXu/wRV/HwcL/G7HnOKTtjY7kGKFszYrQNObJa1cKi1EagvJOhquTdn8xxrqx6OfRhTLsaJpMSlKOSRnfChEsNzHI8FBXYx3BXx+JIF9bKmuE+WjMVfYr1wIDAQAB",
   "name": "YT Music Widget Bridge",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Sends the track playing on YouTube Music to the YT Music desktop widget running on this computer.",
   "permissions": [
     "storage",
