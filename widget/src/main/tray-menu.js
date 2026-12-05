@@ -48,6 +48,8 @@ function buildTrayTemplate({ settings, corners, cornerLabels, sizes, hoverOpacit
       submenu: hoverOpacities.map((o) => ({ label: HOVER_LABELS[o], type: 'radio', checked: settings.hoverOpacity === o, click: () => handlers.setHoverOpacity(o) })),
     },
     { label: 'Start with Windows', type: 'checkbox', checked: settings.autoStart, click: (item) => handlers.setAutoStart(item.checked) },
+    { label: 'Discord status (show what I am playing)', type: 'checkbox', checked: Boolean(settings.discord), click: (item) => handlers.setDiscord(item.checked) },
+    { label: settings.discordClientId ? 'Discord Application ID: set (paste a new one)' : 'Set Discord Application ID (copy it first)', click: () => handlers.pasteDiscordId() },
     { label: 'Copy pairing token', click: () => handlers.copyToken() },
     { type: 'separator' },
     { label: `Version ${version}`, enabled: false },

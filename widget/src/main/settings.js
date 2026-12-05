@@ -3,6 +3,7 @@ const fs = require('node:fs');
 
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'custom'];
 const { SIZES, HOVER_OPACITIES } = require('./sizes');
+const { CLIENT_ID_RE } = require('./discord');
 
 function freshToken() {
   return crypto.randomBytes(16).toString('hex');
@@ -25,6 +26,8 @@ function loadSettings(filePath) {
     size: SIZES.includes(saved.size) ? saved.size : 'medium',
     hoverOpacity: HOVER_OPACITIES.includes(saved.hoverOpacity) ? saved.hoverOpacity : 0.25,
     autoStart: typeof saved.autoStart === 'boolean' ? saved.autoStart : true,
+    discord: typeof saved.discord === 'boolean' ? saved.discord : false,
+    discordClientId: typeof saved.discordClientId === 'string' && CLIENT_ID_RE.test(saved.discordClientId) ? saved.discordClientId : '',
     visible: typeof saved.visible === 'boolean' ? saved.visible : true,
     token: typeof saved.token === 'string' && /^[0-9a-f]{32}$/.test(saved.token) ? saved.token : freshToken(),
   };
