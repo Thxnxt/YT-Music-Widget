@@ -47,7 +47,7 @@ function pipePaths(platform, env) {
   const names = Array.from({ length: 10 }, (_, i) => `discord-ipc-${i}`);
   if (platform === 'win32') return names.map((n) => `\\\\?\\pipe\\${n}`);
   const dirs = [env.XDG_RUNTIME_DIR, env.TMPDIR, env.TMP, env.TEMP, '/tmp'].filter(Boolean);
-  return [...new Set(dirs)].flatMap((d) => names.map((n) => path.join(d, n)));
+  return [...new Set(dirs)].flatMap((d) => names.map((n) => path.posix.join(d, n)));
 }
 
 // Tries each path in turn; resolves the first socket that connects, or null.
