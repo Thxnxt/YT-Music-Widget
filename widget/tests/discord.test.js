@@ -16,6 +16,9 @@ const until = async (fn, ms = 4000) => {
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Discord listens on a unix socket file on Linux/macOS and on a named pipe on Windows
+const ipcPath = (dir) => (process.platform === 'win32' ? `\\\\.\\pipe\\ytm-test-${process.pid}-${Math.random().toString(16).slice(2)}` : path.join(dir, 'discord-ipc-0'));
+
 const CLIENT_ID = '123456789012345678';
 const track = (o = {}) => ({ title: 'Love Me', artist: 'JMSN', cover: 'https://x/a', position: 10, duration: 200, playing: true, ...o });
 
@@ -85,7 +88,7 @@ test('sameActivity ignores small timestamp drift but notices a seek or a new son
 
 async function fakeDiscord(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-discord-'));
-  const sock = path.join(dir, 'discord-ipc-0');
+  const sock = ipcPath(dir);
   const seen = { handshakes: [], activities: [], connections: 0 };
   const clients = new Set();
   const server = net.createServer((c) => {
@@ -192,7 +195,7 @@ test('presence: turning it off disconnects, which removes the presence in Discor
 
 test('presence: Discord not running is retried later and works once it appears', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-discord-late-'));
-  const sock = path.join(dir, 'discord-ipc-0');
+  const sock = ipcPath(dir);
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
