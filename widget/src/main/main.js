@@ -13,6 +13,8 @@ const { SIZES, HOVER_OPACITIES, scaleFor, scaledSize } = require('./sizes');
 const { createDragger } = require('./drag');
 const { createCoverColorLoader } = require('./cover-color');
 const { statusLabel } = require('./extension-status');
+const { createDiscordPresence, pipePaths, connectFirst, CLIENT_ID_RE } = require('./discord');
+const nodeNet = require('node:net');
 
 const debugLog = createDebugLog();
 const { createServer } = require('./server');
@@ -132,6 +134,7 @@ function applyVisibility() {
 
 function clearTrack() {
   debugLog.add('clear', {});
+  discord.update(null);
   hasTrack = false;
   lastTitle = null;
   accentFor = null;
@@ -178,6 +181,7 @@ function handleMessage(msg) {
     const { type, ...track } = msg;
     debugLog.add('msg', { title: track.title, position: track.position, duration: track.duration, playing: track.playing, receivedAt: Date.now() });
     sendToRenderer({ ...track, receivedAt: Date.now() });
+    discord.update(track);
     updateAccent(track.cover || null);
     hasTrack = true;
     if (track.title !== lastTitle) {
@@ -318,6 +322,42 @@ function syncBundledExtension() {
   }
 }
 
+const discord = createDiscordPresence({
+  connect: () => connectFirst(pipePaths(process.platform, process.env), (p) => nodeNet.createConnection(p)),
+  log: (event, detail) => debugLog.add('discord', { event, detail }),
+});
+
+function setDiscord(on) {
+  if (on && !settings.discordClientId) {
+    dialog.showMessageBox({
+      type: 'info',
+      title: 'YT Music Widget',
+      message: 'Set the Discord Application ID first',
+      detail:
+        'Create a free application at discord.com/developers/applications, copy its Application ID, then choose "Set Discord Application ID" in this menu.',
+    });
+    buildMenu();
+    return;
+  }
+  settings.discord = Boolean(on);
+  persist();
+  discord.setEnabled(settings.discord);
+  buildMenu();
+}
+
+function pasteDiscordId() {
+  const text = clipboard.readText().trim();
+  if (!CLIENT_ID_RE.test(text)) {
+    dialog.showErrorBox('YT Music Widget', 'The clipboard does not hold a Discord Application ID (a number of 17-20 digits). Copy it from the Developer Portal and try again.');
+    return;
+  }
+  settings.discordClientId = text;
+  persist();
+  discord.setClientId(text);
+  dialog.showMessageBox({ type: 'info', title: 'YT Music Widget', message: 'Discord Application ID saved', detail: 'Now tick "Discord status" in the menu.' });
+  buildMenu();
+}
+
 function saveDebugLog() {
   const d = new Date();
   const p2 = (n) => String(n).padStart(2, '0');
@@ -356,6 +396,8 @@ function buildMenu() {
           setSize,
           setHoverOpacity,
           setAutoStart,
+          setDiscord,
+          pasteDiscordId,
           copyToken: () => clipboard.writeText(settings.token),
           saveDebugLog,
           openExtensionFolder: () => shell.openPath(extensionDestDir()),
@@ -476,6 +518,8 @@ if (!mockArg && !app.requestSingleInstanceLock()) {
     }
     if (!mockArg) syncBundledExtension();
     applyAutoStart();
+    discord.setClientId(settings.discordClientId);
+    discord.setEnabled(settings.discord);
     await startServer();
     updater.start();
   });
@@ -485,6 +529,7 @@ if (!mockArg && !app.requestSingleInstanceLock()) {
     hoverWatcher.stop();
     dragger.stop();
     updater.stop();
+    discord.stop();
     if (server) server.close();
   });
 }
