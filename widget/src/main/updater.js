@@ -5,6 +5,8 @@ function createUpdater({
   onState,
   intervalMs = 6 * 60 * 60 * 1000,
   initialDelayMs = 15000,
+  autoRestart = true, // install and relaunch by itself as soon as an update has been downloaded
+  restartDelayMs = 3000,
   setIntervalFn = setInterval,
   clearIntervalFn = clearInterval,
   setTimeoutFn = setTimeout,
@@ -12,6 +14,7 @@ function createUpdater({
   let state = isPackaged ? { status: 'idle' } : { status: 'unsupported' };
   let intervalId = null;
   let started = false;
+  let restartScheduled = false;
 
   function set(next) {
     // A downloaded update stays offered (tray item, restartToUpdate) until the app restarts;
@@ -19,6 +22,10 @@ function createUpdater({
     if (state.status === 'ready' && next.status !== 'ready') return;
     state = next;
     onState(state);
+    if (autoRestart && next.status === 'ready' && !restartScheduled) {
+      restartScheduled = true; // once only, so a failed install can never turn into a restart loop
+      setTimeoutFn(() => restartToUpdate(), restartDelayMs);
+    }
   }
 
   const message = (e) => (e && e.message) || String(e);

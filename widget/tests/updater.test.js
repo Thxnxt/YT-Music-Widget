@@ -14,6 +14,7 @@ function setup({ isPackaged = true, check } = {}) {
   const u = createUpdater({
     autoUpdater: au,
     isPackaged,
+    autoRestart: false,
     onState: (s) => states.push(s),
     intervalMs: 1000,
     initialDelayMs: 50,
@@ -118,4 +119,33 @@ test('isUpdaterEnabled: only for an installed (not portable, not mock) packaged 
   assert.equal(isUpdaterEnabled({ isPackaged: false, mock: false, env: {} }), false);
   assert.equal(isUpdaterEnabled({ isPackaged: true, mock: true, env: {} }), false);
   assert.equal(isUpdaterEnabled({ isPackaged: true, mock: false, env: { PORTABLE_EXECUTABLE_DIR: 'C:\\x' } }), false);
+});
+
+test('autoRestart installs by itself shortly after the download finishes, once only', () => {
+  const au = new EventEmitter();
+  au.checkForUpdates = async () => {};
+  au.quits = 0;
+  au.quitAndInstall = () => { au.quits++; };
+  const timeouts = [];
+  const u = createUpdater({
+    autoUpdater: au, isPackaged: true, onState: () => {}, autoRestart: true, restartDelayMs: 3000,
+    setTimeoutFn: (fn, ms) => { timeouts.push({ fn, ms }); return 't'; }, setIntervalFn: () => 'i',
+  });
+  u.start();
+  au.emit('update-downloaded', { version: '9.9.9' });
+  const restart = timeouts.find((t) => t.ms === 3000);
+  assert.ok(restart, 'a restart was scheduled');
+  assert.equal(au.quits, 0, 'not instantly');
+  restart.fn();
+  assert.equal(au.quits, 1);
+  au.emit('update-downloaded', { version: '9.9.9' });
+  assert.equal(timeouts.filter((t) => t.ms === 3000).length, 1, 'never scheduled twice');
+});
+
+test('with autoRestart switched off a downloaded update waits for the user', () => {
+  const { au, u, timers } = setup();
+  u.start();
+  au.emit('update-downloaded', { version: '9.9.9' });
+  assert.equal(timers.timeouts.filter((t) => t.ms === 3000).length, 0);
+  assert.equal(au.quits, 0);
 });
