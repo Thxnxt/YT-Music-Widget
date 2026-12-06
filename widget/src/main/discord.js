@@ -105,6 +105,33 @@ function sameActivity(a, b) {
   );
 }
 
+const shortText = (t, max = 60) => {
+  const x = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+  return x.length > max ? `${x.slice(0, max - 1)}…` : x;
+};
+
+// One line for the tray menu; null while the feature is switched off.
+function statusLabel({ code, detail, user }) {
+  switch (code) {
+    case 'needs-id':
+      return 'Discord: set the Application ID first';
+    case 'idle':
+      return 'Discord: waiting for a song';
+    case 'connecting':
+      return 'Discord: connecting…';
+    case 'not-running':
+      return 'Discord: app not found (open the Discord desktop app)';
+    case 'ready':
+      return `Discord: connected${user ? ` as ${shortText(user, 30)}` : ''}, nothing playing`;
+    case 'showing':
+      return `Discord: showing your song${user ? ` (${shortText(user, 30)})` : ''}`;
+    case 'error':
+      return `Discord: error - ${shortText(detail)}`;
+    default:
+      return null;
+  }
+}
+
 function createDiscordPresence({
   connect,
   now = Date.now,
@@ -114,6 +141,7 @@ function createDiscordPresence({
   minIntervalMs = MIN_INTERVAL_MS,
   reconnectMs = RECONNECT_MS,
   log = () => {},
+  onStatus = () => {},
 }) {
   let enabled = false;
   let clientId = '';
@@ -125,6 +153,13 @@ function createDiscordPresence({
   let lastActivity = null; // what Discord currently shows
   let timer = null;
   let nonce = 0;
+  let state = { code: 'off', detail: '', user: '' };
+
+  function setStatus(code, detail = '') {
+    if (state.code === code && state.detail === detail) return;
+    state = { ...state, code, detail };
+    onStatus(state);
+  }
 
   const want = () => (enabled && clientId ? buildActivity(track, now()) : null);
 
@@ -151,12 +186,14 @@ function createDiscordPresence({
   function onClosed() {
     drop();
     log('closed');
+    setStatus('not-running');
     if (want()) schedule(reconnectMs);
   }
 
   async function open() {
     if (connecting) return;
     connecting = true;
+    setStatus('connecting');
     const myId = clientId;
     let s = null;
     try {
@@ -167,6 +204,7 @@ function createDiscordPresence({
     connecting = false;
     if (!s) {
       log('no-discord');
+      setStatus('not-running');
       if (want()) schedule(reconnectMs);
       return;
     }
@@ -185,8 +223,17 @@ function createDiscordPresence({
         else if (op === OP.CLOSE) s.destroy();
         else if (op === OP.FRAME && payload.evt === 'READY') {
           ready = true;
-          log('ready');
+          const u = payload.data && payload.data.user;
+          state = { ...state, user: (u && (u.global_name || u.username)) || '' };
+          log('ready', state.user);
+          setStatus('ready');
           refresh();
+        } else if (op === OP.FRAME && payload.evt === 'ERROR') {
+          const message = (payload.data && payload.data.message) || 'unknown error';
+          log('error', message);
+          setStatus('error', message);
+        } else if (op === OP.FRAME && payload.cmd === 'SET_ACTIVITY') {
+          setStatus(lastActivity ? 'showing' : 'ready');
         }
       },
       () => s.destroy(),
@@ -208,10 +255,12 @@ function createDiscordPresence({
     const activity = want();
     if (!enabled || !clientId) {
       if (socket) drop();
+      setStatus(enabled ? 'needs-id' : 'off');
       return;
     }
     if (!socket) {
       if (activity) open();
+      else setStatus('idle');
       return;
     }
     if (!ready) return;
@@ -222,6 +271,7 @@ function createDiscordPresence({
   }
 
   return {
+    getState: () => state,
     update(next) {
       track = next || null;
       refresh();
@@ -259,5 +309,6 @@ module.exports = {
   connectFirst,
   buildActivity,
   sameActivity,
+  statusLabel,
   createDiscordPresence,
 };

@@ -20,7 +20,7 @@ function updateItems(update, handlers) {
   return items;
 }
 
-function buildTrayTemplate({ settings, corners, cornerLabels, sizes, hoverOpacities, version, handlers, update, status, moving }) {
+function buildTrayTemplate({ settings, corners, cornerLabels, sizes, hoverOpacities, version, handlers, update, status, moving, discordStatus }) {
   return [
     { label: 'Show widget', type: 'checkbox', checked: settings.visible, click: (item) => handlers.setVisible(item.checked) },
     {
@@ -50,6 +50,7 @@ function buildTrayTemplate({ settings, corners, cornerLabels, sizes, hoverOpacit
     { label: 'Start with Windows', type: 'checkbox', checked: settings.autoStart, click: (item) => handlers.setAutoStart(item.checked) },
     { label: 'Discord status (show what I am playing)', type: 'checkbox', checked: Boolean(settings.discord), click: (item) => handlers.setDiscord(item.checked) },
     { label: settings.discordClientId ? 'Discord Application ID: set (paste a new one)' : 'Set Discord Application ID (copy it first)', click: () => handlers.pasteDiscordId() },
+    ...(discordStatus ? [{ label: discordStatus, enabled: false }] : []),
     { label: 'Copy pairing token', click: () => handlers.copyToken() },
     { type: 'separator' },
     { label: `Version ${version}`, enabled: false },
