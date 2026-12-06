@@ -13,7 +13,7 @@ const { SIZES, HOVER_OPACITIES, scaleFor, scaledSize } = require('./sizes');
 const { createDragger } = require('./drag');
 const { createCoverColorLoader } = require('./cover-color');
 const { statusLabel } = require('./extension-status');
-const { createDiscordPresence, pipePaths, connectFirst, CLIENT_ID_RE } = require('./discord');
+const { createDiscordPresence, pipePaths, connectFirst, statusLabel: discordStatusLabel, CLIENT_ID_RE } = require('./discord');
 const nodeNet = require('node:net');
 
 const debugLog = createDebugLog();
@@ -325,6 +325,7 @@ function syncBundledExtension() {
 const discord = createDiscordPresence({
   connect: () => connectFirst(pipePaths(process.platform, process.env), (p) => nodeNet.createConnection(p)),
   log: (event, detail) => debugLog.add('discord', { event, detail }),
+  onStatus: () => buildMenu(),
 });
 
 function setDiscord(on) {
@@ -395,6 +396,7 @@ function buildMenu() {
         update: updateState,
         status: currentStatus(),
         moving: moveMode,
+        discordStatus: discordStatusLabel(discord.getState()),
         handlers: {
           setVisible,
           setCorner,

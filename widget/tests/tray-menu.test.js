@@ -17,7 +17,7 @@ function build(over = {}) {
     saveDebugLog: rec('saveDebugLog'), openExtensionFolder: rec('openExtensionFolder'), checkUpdates: rec('checkUpdates'),
     restartToUpdate: rec('restartToUpdate'), quit: rec('quit'),
   };
-  const t = buildTrayTemplate({ settings: { ...DEFAULTS, ...(over.settings || {}) }, corners, cornerLabels, sizes, hoverOpacities, version: '0.3.0', handlers, update: over.update, status: over.status, moving: over.moving });
+  const t = buildTrayTemplate({ settings: { ...DEFAULTS, ...(over.settings || {}) }, corners, cornerLabels, sizes, hoverOpacities, version: '0.3.0', handlers, update: over.update, status: over.status, moving: over.moving, discordStatus: over.discordStatus });
   return { t, calls, labels: t.map((i) => (i.type === 'separator' ? '---' : i.label)) };
 }
 const find = (t, label) => t.find((i) => i.label === label);
@@ -125,4 +125,12 @@ test('Discord status is a checkbox bound to the setting; the id item says whethe
   const idItem = find(t, 'Discord Application ID: set (paste a new one)');
   idItem.click();
   assert.deepEqual(calls, [['setDiscord', false], ['pasteDiscordId']]);
+});
+
+test('the Discord status line sits right after the id item and is disabled; absent when not given', () => {
+  const { t } = build({ discordStatus: 'Discord: showing your song' });
+  const i = t.findIndex((x) => x.label === 'Discord: showing your song');
+  assert.equal(t[i - 1].label, 'Set Discord Application ID (copy it first)');
+  assert.equal(t[i].enabled, false);
+  assert.ok(!build().labels.some((l) => String(l).startsWith('Discord:')));
 });
