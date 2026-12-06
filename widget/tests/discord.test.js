@@ -63,6 +63,15 @@ test('buildActivity: playing track becomes a listening activity with timestamps 
   assert.equal(a.assets.large_image, 'https://x/a');
 });
 
+test('buildActivity: adds a Listen button that searches YouTube Music for the song, within Discord limits', () => {
+  const a = buildActivity(track({ title: 'Get high & more', artist: 'PUN' }), 1000);
+  assert.equal(a.buttons.length, 1);
+  assert.ok(a.buttons[0].label.length <= 32);
+  assert.equal(a.buttons[0].url, 'https://music.youtube.com/search?q=Get%20high%20%26%20more%20PUN');
+  const long = buildActivity(track({ title: 'เ'.repeat(300), artist: 'เ'.repeat(300) }), 1000);
+  assert.ok(!long.buttons || long.buttons[0].url.length <= 512);
+});
+
 test('buildActivity: paused, stopped or untitled gives no activity', () => {
   assert.equal(buildActivity(track({ playing: false })), null);
   assert.equal(buildActivity(null), null);

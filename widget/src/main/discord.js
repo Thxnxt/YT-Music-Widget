@@ -88,6 +88,9 @@ function buildActivity(track, now = Date.now()) {
   activity.timestamps = duration ? { start, end: start + Math.round(duration * 1000) } : { start };
   const cover = typeof track.cover === 'string' && track.cover.startsWith('https://') && track.cover.length <= 256 ? track.cover : '';
   if (cover) activity.assets = { large_image: cover, large_text: clip(track.title, 128) };
+  // Other people see this button on your profile (Discord hides it from you). It opens a YouTube Music search for the song.
+  const url = `https://music.youtube.com/search?q=${encodeURIComponent(clip(`${details} ${artist}`, 100))}`;
+  if (url.length <= 512) activity.buttons = [{ label: 'Listen on YouTube Music', url }];
   return activity;
 }
 
