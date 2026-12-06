@@ -345,8 +345,14 @@ function setDiscord(on) {
   buildMenu();
 }
 
-function pasteDiscordId() {
-  const text = clipboard.readText().trim();
+// readText can hand back a promise in newer Electron versions, so wait for it either way
+async function pasteDiscordId() {
+  let text = '';
+  try {
+    text = String(await clipboard.readText()).trim();
+  } catch (e) {
+    debugLog.add('discord', { event: 'clipboard-error', detail: e.message });
+  }
   if (!CLIENT_ID_RE.test(text)) {
     dialog.showErrorBox('YT Music Widget', 'The clipboard does not hold a Discord Application ID (a number of 17-20 digits). Copy it from the Developer Portal and try again.');
     return;
