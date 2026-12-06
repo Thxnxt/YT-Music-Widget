@@ -1,6 +1,6 @@
 {
   "name": "ytm-widget",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "description": "YouTube Music desktop now-playing widget",
   "main": "src/main/main.js",

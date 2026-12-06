@@ -3,7 +3,7 @@
 const path = require('node:path');
 
 const OP = { HANDSHAKE: 0, FRAME: 1, CLOSE: 2, PING: 3, PONG: 4 };
-const MIN_INTERVAL_MS = 15000; // Discord ignores presence updates that come faster than this
+const MIN_INTERVAL_MS = 4000; // Discord allows about 5 presence updates per 20 s
 const RECONNECT_MS = 15000;
 const MAX_FRAME = 1 << 20;
 const CLIENT_ID_RE = /^\d{17,20}$/;
@@ -265,7 +265,8 @@ function createDiscordPresence({
     }
     if (!ready) return;
     if (sameActivity(activity, lastActivity)) return;
-    const wait = lastSentAt + minIntervalMs - now();
+    // pausing/stopping must disappear at once; only song changes are rate limited
+    const wait = activity ? lastSentAt + minIntervalMs - now() : 0;
     if (wait > 0) return schedule(wait);
     send(activity);
   }

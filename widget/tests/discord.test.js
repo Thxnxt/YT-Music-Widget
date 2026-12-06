@@ -153,24 +153,22 @@ ipcTest('presence: nothing connects while disabled or without an application id'
   assert.equal(seen.connections, 0);
 });
 
-ipcTest('presence: pausing clears the activity, resuming sets it again, rapid changes are throttled', async (t) => {
+ipcTest('presence: pausing clears at once, resuming sets it again, rapid song changes are throttled', async (t) => {
   const { sock, seen } = await fakeDiscord(t);
   const p = presence(t, sock);
   p.setClientId(CLIENT_ID);
   p.setEnabled(true);
   p.update(track());
   await until(() => seen.activities.length === 1);
-  const t0 = Date.now();
   p.update(track({ playing: false }));
+  await until(() => seen.activities.length === 2);
+  assert.equal(seen.activities[1], null, 'pause is not throttled');
+  const t0 = Date.now();
   p.update(track({ title: 'Second', playing: true }));
   p.update(track({ title: 'Third', playing: true }));
-  await until(() => seen.activities.length === 2);
-  assert.ok(Date.now() - t0 >= 80, 'second update was not throttled');
-  assert.equal(seen.activities[1].details, 'Third', 'only the latest state is sent');
-  await wait(150);
-  p.update(track({ title: 'Third', playing: false }));
   await until(() => seen.activities.length === 3);
-  assert.equal(seen.activities[2], null);
+  assert.ok(Date.now() - t0 >= 80, 'resume was not throttled');
+  assert.equal(seen.activities[2].details, 'Third', 'only the latest state is sent');
 });
 
 ipcTest('presence: the same track re-sent by the extension does not cause another update', async (t) => {
