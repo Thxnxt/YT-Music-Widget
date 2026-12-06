@@ -21,6 +21,11 @@ function cleanCover(c) {
   return c;
 }
 
+// A YouTube video id is exactly 11 URL-safe characters; anything else is dropped rather than trusted.
+function cleanVideoId(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(v) ? v : undefined;
+}
+
 function cleanText(s) {
   return typeof s === 'string' ? s.trim().slice(0, MAX_TEXT) : '';
 }
@@ -55,6 +60,7 @@ function validateMessage(raw, token) {
   if (typeof msg.playing !== 'boolean') return null;
   const duration = cleanNumber(msg.duration);
   const position = cleanNumber(msg.position);
+  const videoId = cleanVideoId(msg.videoId);
   return withExt({
     type: 'track',
     title,
@@ -63,6 +69,7 @@ function validateMessage(raw, token) {
     position: duration > 0 ? Math.min(position, duration) : position,
     duration,
     playing: msg.playing,
+    ...(videoId ? { videoId } : {}),
   }, msg);
 }
 

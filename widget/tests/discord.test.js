@@ -315,3 +315,11 @@ ipcTest('presence status: no Discord running is reported as not-running', async 
   p.update(track());
   await until(() => p.getState().code === 'not-running');
 });
+
+test('buildActivity: a video id makes the button play that exact song; a bad id falls back to search', () => {
+  const a = buildActivity(track({ videoId: 'dQw4w9WgXcQ' }), 1000);
+  assert.equal(a.buttons[0].url, 'https://music.youtube.com/watch?v=dQw4w9WgXcQ');
+  const bad = buildActivity(track({ videoId: 'x" onclick', title: 'Love Me', artist: 'JMSN' }), 1000);
+  assert.match(bad.buttons[0].url, /\/search\?q=Love%20Me%20JMSN$/);
+  assert.equal(sameActivity(a, buildActivity(track({ videoId: 'abcdefghijk' }), 1000)), false);
+});

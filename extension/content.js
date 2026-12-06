@@ -28,7 +28,7 @@
 
   function sample() {
     const video = pickVideo(document.querySelectorAll('video'), activeVideo);
-    const snapshot = buildSnapshot(navigator.mediaSession, video, readTimeline());
+    const snapshot = buildSnapshot(navigator.mediaSession, video, readTimeline(), new URLSearchParams(location.search).get('v'));
     const now = Date.now();
     if (snapshot && lastSent && snapshot.title !== lastSent.title) {
       if (!changePendingSince) changePendingSince = now;

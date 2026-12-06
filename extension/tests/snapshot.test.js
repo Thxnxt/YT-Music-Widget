@@ -206,3 +206,12 @@ test('titleChangeSettled: a new title that still carries the previous song lengt
   assert.equal(titleChangeSettled(a, { title: 'B', position: 0.4, duration: 187 }, 0), true, 'new duration released');
   assert.equal(titleChangeSettled(a, { title: 'B', position: 0.4, duration: 200 }, 2000), true, 'same length is legitimate, released after the wait');
 });
+
+test('buildSnapshot adds the video id only when valid, and a changed id counts as a new track', () => {
+  assert.equal(buildSnapshot(session(), video(), null, 'dQw4w9WgXcQ').videoId, 'dQw4w9WgXcQ');
+  assert.equal('videoId' in buildSnapshot(session(), video(), null, 'nope'), false);
+  assert.equal('videoId' in buildSnapshot(session(), video(), null, null), false);
+  const a = buildSnapshot(session(), video(), null, 'dQw4w9WgXcQ');
+  const b = { ...a, videoId: 'abcdefghijk' };
+  assert.equal(needsSend(a, b, 0, 1), true);
+});

@@ -55,11 +55,13 @@
     return null;
   }
 
-  function buildSnapshot(mediaSession, video, timeline) {
+  const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+  function buildSnapshot(mediaSession, video, timeline, videoId) {
     const meta = mediaSession && mediaSession.metadata;
     const title = meta && typeof meta.title === 'string' ? cap(meta.title.trim()) : '';
     if (!title) return null;
-    return {
+    const snapshot = {
       title,
       artist: typeof meta.artist === 'string' ? cap(meta.artist) : '',
       cover: bestCover(meta.artwork),
@@ -67,6 +69,8 @@
       duration: timeline ? finiteOrZero(timeline.duration) : video ? finiteOrZero(video.duration) : 0,
       playing: video ? !video.paused : mediaSession.playbackState === 'playing',
     };
+    if (typeof videoId === 'string' && VIDEO_ID_RE.test(videoId)) snapshot.videoId = videoId;
+    return snapshot;
   }
 
   function needsSend(prev, next, lastSentAt, now) {
@@ -76,6 +80,7 @@
       prev.title !== next.title ||
       prev.artist !== next.artist ||
       prev.cover !== next.cover ||
+      prev.videoId !== next.videoId ||
       prev.playing !== next.playing ||
       prev.duration !== next.duration
     ) {

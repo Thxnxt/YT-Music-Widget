@@ -88,8 +88,9 @@ function buildActivity(track, now = Date.now()) {
   activity.timestamps = duration ? { start, end: start + Math.round(duration * 1000) } : { start };
   const cover = typeof track.cover === 'string' && track.cover.startsWith('https://') && track.cover.length <= 256 ? track.cover : '';
   if (cover) activity.assets = { large_image: cover, large_text: clip(track.title, 128) };
-  // Other people see this button on your profile (Discord hides it from you). It opens a YouTube Music search for the song.
-  const url = `https://music.youtube.com/search?q=${encodeURIComponent(clip(`${details} ${artist}`, 100))}`;
+  // Other people see this button on your profile (Discord hides it from you). It plays the song, or searches for it when the extension sent no video id.
+  const id = typeof track.videoId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(track.videoId) ? track.videoId : '';
+  const url = id ? `https://music.youtube.com/watch?v=${id}` : `https://music.youtube.com/search?q=${encodeURIComponent(clip(`${details} ${artist}`, 100))}`;
   if (url.length <= 512) activity.buttons = [{ label: 'Listen on YouTube Music', url }];
   return activity;
 }
@@ -101,6 +102,7 @@ function sameActivity(a, b) {
   return (
     a.details === b.details &&
     a.state === b.state &&
+    (a.buttons && a.buttons[0].url) === (b.buttons && b.buttons[0].url) &&
     (a.assets && a.assets.large_image) === (b.assets && b.assets.large_image) &&
     Boolean(a.timestamps && a.timestamps.end) === Boolean(b.timestamps && b.timestamps.end) &&
     Math.abs(t(a) - t(b)) < 3000 &&

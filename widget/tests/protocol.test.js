@@ -98,3 +98,12 @@ test('position is clamped to duration when duration is known', () => {
   assert.equal(v(track({ duration: 200, position: 250 })).position, 200);
   assert.equal(v(track({ duration: 0, position: 250 })).position, 250);
 });
+
+test('track videoId is kept only when it is a valid 11-character id', () => {
+  const base = { type: 'track', token: 't', title: 'A', playing: true };
+  assert.equal(validateMessage(JSON.stringify({ ...base, videoId: 'dQw4w9WgXcQ' }), 't').videoId, 'dQw4w9WgXcQ');
+  for (const bad of ['short', 'https://evil.example/x', 'a'.repeat(12), 5, null, '']) {
+    assert.equal('videoId' in validateMessage(JSON.stringify({ ...base, videoId: bad }), 't'), false);
+  }
+  assert.equal('videoId' in validateMessage(JSON.stringify(base), 't'), false);
+});
