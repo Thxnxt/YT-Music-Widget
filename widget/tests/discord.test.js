@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { OP, encodeFrame, createFrameParser, pipePaths, connectFirst, buildActivity, sameActivity, createDiscordPresence } = require('../src/main/discord');
+const { OP, encodeFrame, createFrameParser, pipePaths, connectFirst, buildActivity, sameActivity, createDiscordPresence, statusLabel } = require('../src/main/discord');
 
 const until = async (fn, ms = 4000) => {
   const end = Date.now() + ms;
@@ -89,7 +89,7 @@ test('sameActivity ignores small timestamp drift but notices a seek or a new son
   assert.equal(sameActivity(a, null), false);
 });
 
-async function fakeDiscord(t) {
+async function fakeDiscord(t, { replyError } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-discord-'));
   const sock = ipcPath(dir);
   const seen = { handshakes: [], activities: [], connections: 0 };
@@ -103,9 +103,10 @@ async function fakeDiscord(t) {
       createFrameParser((op, p) => {
         if (op === OP.HANDSHAKE) {
           seen.handshakes.push(p);
-          c.write(encodeFrame(OP.FRAME, { cmd: 'DISPATCH', evt: 'READY', data: {} }));
+          c.write(encodeFrame(OP.FRAME, { cmd: 'DISPATCH', evt: 'READY', data: { user: { username: 'tester' } } }));
         } else if (op === OP.FRAME && p.cmd === 'SET_ACTIVITY') {
           seen.activities.push(p.args.activity || null);
+          c.write(encodeFrame(OP.FRAME, replyError ? { cmd: 'SET_ACTIVITY', evt: 'ERROR', data: { code: 4000, message: 'Invalid payload' } } : { cmd: 'SET_ACTIVITY', evt: null, data: {} }));
         }
       }),
     );
@@ -261,4 +262,49 @@ test('settings: discord defaults to off with no id, and a bad id is dropped', ()
   const s = loadSettings(f);
   assert.equal(s.discord, true);
   assert.equal(s.discordClientId, '123456789012345678');
+});
+
+test('statusLabel: one readable line per state, nothing while off', () => {
+  assert.equal(statusLabel({ code: 'off' }), null);
+  assert.match(statusLabel({ code: 'needs-id' }), /Application ID/);
+  assert.match(statusLabel({ code: 'not-running' }), /open the Discord desktop app/);
+  assert.equal(statusLabel({ code: 'ready', user: 'tester' }), 'Discord: connected as tester, nothing playing');
+  assert.equal(statusLabel({ code: 'showing', user: 'tester' }), 'Discord: showing your song (tester)');
+  assert.ok(statusLabel({ code: 'error', detail: 'x'.repeat(300) }).length <= 'Discord: error - '.length + 60);
+});
+
+ipcTest('presence status: needs id, idle, connected as the Discord user, showing, back to connected on pause', async (t) => {
+  const { sock } = await fakeDiscord(t);
+  const codes = [];
+  const p = presence(t, sock, { onStatus: (s) => codes.push(s.code) });
+  p.setEnabled(true);
+  assert.equal(p.getState().code, 'needs-id');
+  p.setClientId(CLIENT_ID);
+  assert.equal(p.getState().code, 'idle');
+  p.update(track());
+  await until(() => p.getState().code === 'showing');
+  assert.equal(p.getState().user, 'tester');
+  p.update(track({ playing: false }));
+  await until(() => p.getState().code === 'ready');
+  assert.ok(codes.includes('connecting'));
+});
+
+ipcTest('presence status: Discord rejecting the activity is reported with its message', async (t) => {
+  const { sock } = await fakeDiscord(t, { replyError: true });
+  const p = presence(t, sock);
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => p.getState().code === 'error');
+  assert.equal(p.getState().detail, 'Invalid payload');
+});
+
+ipcTest('presence status: no Discord running is reported as not-running', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-discord-none-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const p = presence(t, ipcPath(dir));
+  p.setClientId(CLIENT_ID);
+  p.setEnabled(true);
+  p.update(track());
+  await until(() => p.getState().code === 'not-running');
 });
