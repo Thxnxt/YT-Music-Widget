@@ -7,6 +7,9 @@ function createUpdater({
   initialDelayMs = 15000,
   autoRestart = true, // install and relaunch by itself as soon as an update has been downloaded
   restartDelayMs = 3000,
+  isAllowed = () => true, // false for a version the user went back from: it is neither downloaded nor offered
+  isAutoEnabled = () => true, // false: no scheduled checks, no automatic restart (a manual check still works)
+  beforeRestart = () => {},
   setIntervalFn = setInterval,
   clearIntervalFn = clearInterval,
   setTimeoutFn = setTimeout,
@@ -22,7 +25,7 @@ function createUpdater({
     if (state.status === 'ready' && next.status !== 'ready') return;
     state = next;
     onState(state);
-    if (autoRestart && next.status === 'ready' && !restartScheduled) {
+    if (autoRestart && isAutoEnabled() && next.status === 'ready' && !restartScheduled) {
       restartScheduled = true; // once only, so a failed install can never turn into a restart loop
       setTimeoutFn(() => restartToUpdate(), restartDelayMs);
     }
@@ -30,8 +33,10 @@ function createUpdater({
 
   const message = (e) => (e && e.message) || String(e);
 
-  async function checkNow() {
+  // manual = the user asked; a scheduled tick does nothing while automatic updates are switched off
+  async function checkNow(manual = false) {
     if (!isPackaged || state.status === 'ready') return;
+    if (manual !== true && !isAutoEnabled()) return;
     try {
       await autoUpdater.checkForUpdates();
     } catch (e) {
@@ -42,10 +47,16 @@ function createUpdater({
   function start() {
     if (!isPackaged || started) return;
     started = true;
-    autoUpdater.autoDownload = true;
+    // downloads are started below, once the version is known to be allowed
+    autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.on('checking-for-update', () => set({ status: 'checking' }));
-    autoUpdater.on('update-available', (info) => set({ status: 'downloading', version: info && info.version }));
+    autoUpdater.on('update-available', (info) => {
+      const version = info && info.version;
+      if (!isAllowed(version)) return set({ status: 'idle' });
+      set({ status: 'downloading', version });
+      Promise.resolve(autoUpdater.downloadUpdate()).catch((e) => set({ status: 'error', error: message(e) }));
+    });
     autoUpdater.on('download-progress', (p) =>
       set({ status: 'downloading', version: state.version, percent: p && p.percent }),
     );
@@ -62,7 +73,9 @@ function createUpdater({
   }
 
   function restartToUpdate() {
-    if (state.status === 'ready') autoUpdater.quitAndInstall();
+    if (state.status !== 'ready') return;
+    beforeRestart();
+    autoUpdater.quitAndInstall();
   }
 
   return { start, stop, checkNow, restartToUpdate, getState: () => state };

@@ -1,6 +1,8 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 
+const THEMES = ['system', 'dark', 'light'];
+const LANGUAGES = ['th', 'en'];
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'custom'];
 const { SIZES, HOVER_OPACITIES } = require('./sizes');
 const { CLIENT_ID_RE } = require('./discord');
@@ -28,6 +30,13 @@ function loadSettings(filePath) {
     autoStart: typeof saved.autoStart === 'boolean' ? saved.autoStart : true,
     discord: typeof saved.discord === 'boolean' ? saved.discord : false,
     discordClientId: typeof saved.discordClientId === 'string' && CLIENT_ID_RE.test(saved.discordClientId) ? saved.discordClientId : '',
+    theme: THEMES.includes(saved.theme) ? saved.theme : 'system',
+    language: LANGUAGES.includes(saved.language) ? saved.language : '', // '' = follow the Windows language
+    autoUpdate: typeof saved.autoUpdate === 'boolean' ? saved.autoUpdate : true,
+    // updates up to and including this version are ignored (set when the user goes back from it)
+    blockedVersion: typeof saved.blockedVersion === 'string' && /^\d+(\.\d+)*$/.test(saved.blockedVersion) ? saved.blockedVersion : '',
+    // set just before the app restarts itself for an update or rollback, so the settings window stays closed
+    skipWindowOnce: saved.skipWindowOnce === true,
     visible: typeof saved.visible === 'boolean' ? saved.visible : true,
     token: typeof saved.token === 'string' && /^[0-9a-f]{32}$/.test(saved.token) ? saved.token : freshToken(),
   };
@@ -39,4 +48,4 @@ function saveSettings(filePath, settings) {
   fs.renameSync(tmp, filePath);
 }
 
-module.exports = { loadSettings, saveSettings, CORNERS };
+module.exports = { loadSettings, saveSettings, CORNERS, THEMES, LANGUAGES };

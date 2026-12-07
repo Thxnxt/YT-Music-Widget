@@ -13,6 +13,15 @@ function compareVersions(a, b) {
   return 0;
 }
 
+// 'ok' | 'old' | 'rejected' | 'no' - the same decision as the tray line, as a code for the settings window.
+function statusCode({ connected, rejectedAt, now, extVersion, bundledVersion }) {
+  if (connected) {
+    const old = !extVersion || (bundledVersion && compareVersions(extVersion, bundledVersion) === -1);
+    return old ? 'old' : 'ok';
+  }
+  return rejectedAt && now - rejectedAt < REJECTED_WINDOW_MS ? 'rejected' : 'no';
+}
+
 // One line for the tray. extVersion is what the connected extension reported (null for versions before 0.3.0,
 // which did not report one).
 function statusLabel({ connected, rejectedAt, now, extVersion, bundledVersion }) {
@@ -24,4 +33,4 @@ function statusLabel({ connected, rejectedAt, now, extVersion, bundledVersion })
   return 'Extension: not connected';
 }
 
-module.exports = { compareVersions, statusLabel, REJECTED_WINDOW_MS };
+module.exports = { compareVersions, statusLabel, statusCode, REJECTED_WINDOW_MS };
