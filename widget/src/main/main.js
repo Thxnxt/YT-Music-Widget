@@ -1,7 +1,7 @@
 const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, clipboard, nativeImage, dialog, shell, ipcMain, net } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadSettings, saveSettings, CORNERS } = require('./settings');
+const { loadSettings, saveSettings } = require('./settings');
 const { computeBounds, clampPosition } = require('./position');
 const { createHoverWatcher } = require('./hover');
 const { createDebugLog } = require('./debug-log');
@@ -15,6 +15,11 @@ const { createCoverColorLoader } = require('./cover-color');
 const { statusLabel } = require('./extension-status');
 const { createDiscordPresence, pipePaths, connectFirst, statusLabel: discordStatusLabel, CLIENT_ID_RE } = require('./discord');
 const nodeNet = require('node:net');
+const { compareVersions } = require('./versions');
+const { pickRollbackTargets, REPO } = require('./releases');
+const { createRollback } = require('./rollback');
+const { shouldOpenSettings } = require('./launch');
+const { buildUiState, validateUiSet, isUiAction } = require('./ui-state');
 
 const debugLog = createDebugLog();
 const { createServer } = require('./server');
@@ -22,13 +27,6 @@ const { windowOptions, SIZE } = require('./window-options');
 
 const PORT = 47821;
 const HOTKEY = 'Control+Alt+M';
-const CORNER_LABELS = {
-  'top-left': 'Top left',
-  'top-right': 'Top right',
-  'bottom-left': 'Bottom left',
-  'bottom-right': 'Bottom right',
-  custom: 'Custom',
-};
 // Dragging shorter than this does not count as moving the card (so a plain click does not lock it).
 const MIN_DRAG_PX = 3;
 
@@ -54,6 +52,7 @@ let rejectedAt = null;
 let extVersion = null;
 let accentFor = null;
 let lastAccent = null;
+let settingsWin = null;
 
 const MOCK_COVER =
   'data:image/svg+xml;utf8,' +
@@ -83,6 +82,7 @@ function mockTrack() {
 function sendToRenderer(payload) {
   lastPayload = payload;
   if (win && !win.isDestroyed()) win.webContents.send('track-update', payload);
+  sendPreview('track', payload);
 }
 
 const currentSize = () => scaledSize(SIZE, settings.size);
@@ -146,6 +146,7 @@ function clearTrack() {
 function setAccent(rgb) {
   lastAccent = rgb;
   sendToWindow('accent-update', rgb);
+  sendPreview('accent', rgb);
 }
 
 function decodeCover(buffer) {
@@ -293,7 +294,7 @@ const installedBuild = isUpdaterEnabled({ isPackaged: app.isPackaged, mock: Bool
 function applyAutoStart() {
   if (!installedBuild) return;
   try {
-    app.setLoginItemSettings({ openAtLogin: settings.autoStart });
+    app.setLoginItemSettings({ openAtLogin: settings.autoStart, args: ['--autostart'] });
   } catch (e) {
     debugLog.add('autostart', { error: e.message });
   }
@@ -330,38 +331,14 @@ const discord = createDiscordPresence({
 
 function setDiscord(on) {
   if (on && !settings.discordClientId) {
-    dialog.showMessageBox({
-      type: 'info',
-      title: 'YT Music Widget',
-      message: 'Set the Discord Application ID first',
-      detail:
-        'Create a free application at discord.com/developers/applications, copy its Application ID, then choose "Set Discord Application ID" in this menu.',
-    });
+    // the Application ID is pasted in the settings window
+    openSettingsWindow();
     buildMenu();
     return;
   }
   settings.discord = Boolean(on);
   persist();
   discord.setEnabled(settings.discord);
-  buildMenu();
-}
-
-// readText can hand back a promise in newer Electron versions, so wait for it either way
-async function pasteDiscordId() {
-  let text = '';
-  try {
-    text = String(await clipboard.readText()).trim();
-  } catch (e) {
-    debugLog.add('discord', { event: 'clipboard-error', detail: e.message });
-  }
-  if (!CLIENT_ID_RE.test(text)) {
-    dialog.showErrorBox('YT Music Widget', 'The clipboard does not hold a Discord Application ID (a number of 17-20 digits). Copy it from the Developer Portal and try again.');
-    return;
-  }
-  settings.discordClientId = text;
-  persist();
-  discord.setClientId(text);
-  dialog.showMessageBox({ type: 'info', title: 'YT Music Widget', message: 'Discord Application ID saved', detail: 'Now tick "Discord status" in the menu.' });
   buildMenu();
 }
 
@@ -383,33 +360,21 @@ function currentStatus() {
 }
 
 function buildMenu() {
+  pushUiState();
   if (!tray) return;
   tray.setContextMenu(
     Menu.buildFromTemplate(
       buildTrayTemplate({
         settings,
-        corners: CORNERS,
-        cornerLabels: CORNER_LABELS,
-        sizes: SIZES,
-        hoverOpacities: HOVER_OPACITIES,
         version: app.getVersion(),
         update: updateState,
         status: currentStatus(),
-        moving: moveMode,
         discordStatus: discordStatusLabel(discord.getState()),
         handlers: {
+          openSettings: openSettingsWindow,
           setVisible,
-          setCorner,
-          setMoving: setMoveMode,
-          setSize,
-          setHoverOpacity,
-          setAutoStart,
           setDiscord,
-          pasteDiscordId,
-          copyToken: () => clipboard.writeText(settings.token),
-          saveDebugLog,
-          openExtensionFolder: () => shell.openPath(extensionDestDir()),
-          checkUpdates: () => updater.checkNow(),
+          checkUpdates: () => updater.checkNow(true),
           restartToUpdate: () => updater.restartToUpdate(),
           quit: () => app.quit(),
         },
@@ -417,6 +382,186 @@ function buildMenu() {
     ),
   );
 }
+
+// ---- settings window ----
+function currentUiState() {
+  return buildUiState({
+    settings,
+    version: app.getVersion(),
+    packaged: installedBuild,
+    ext: { connected, rejectedAt, now: Date.now(), extVersion, bundledVersion: extensionVersion },
+    discord: discord.getState(),
+    discordLine: discordStatusLabel(discord.getState()),
+    update: updateState,
+    locale: app.getLocale(),
+    moving: moveMode,
+  });
+}
+
+function pushUiState() {
+  if (!settings || !settingsWin || settingsWin.isDestroyed()) return;
+  settingsWin.webContents.send('ui:state', currentUiState());
+}
+
+function sendPreview(channel, value) {
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('ui:preview', { channel, value });
+}
+
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    if (settingsWin.isMinimized()) settingsWin.restore();
+    settingsWin.show();
+    settingsWin.focus();
+    return;
+  }
+  settingsWin = new BrowserWindow({
+    width: 600,
+    height: 780,
+    minWidth: 480,
+    minHeight: 520,
+    title: 'YT Music Widget',
+    autoHideMenuBar: true,
+    show: false,
+    backgroundColor: '#14151a',
+    webPreferences: {
+      preload: path.join(__dirname, '../settings/settings-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  settingsWin.setMenu(null);
+  settingsWin.once('ready-to-show', () => settingsWin && !settingsWin.isDestroyed() && settingsWin.show());
+  settingsWin.webContents.on('did-finish-load', () => {
+    sendPreview('track', lastPayload);
+    sendPreview('accent', lastAccent);
+  });
+  settingsWin.on('closed', () => {
+    settingsWin = null;
+  });
+  // the window only loads our own page; links and new windows are never followed
+  settingsWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  settingsWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  settingsWin.loadFile(path.join(__dirname, '../settings/index.html'));
+}
+
+const UI_SETTERS = {
+  visible: setVisible,
+  corner: setCorner,
+  size: setSize,
+  hoverOpacity: setHoverOpacity,
+  autoStart: setAutoStart,
+  discord: (on) => setDiscord(on),
+  autoUpdate: (on) => {
+    settings.autoUpdate = on;
+    persist();
+    if (on) updater.checkNow();
+    buildMenu();
+  },
+  theme: (v) => {
+    settings.theme = v;
+    persist();
+    buildMenu();
+  },
+  language: (v) => {
+    settings.language = v;
+    persist();
+    buildMenu();
+  },
+};
+
+ipcMain.handle('ui:state', () => currentUiState());
+
+ipcMain.handle('ui:set', (event, key, value) => {
+  if (!settingsWin || event.sender !== settingsWin.webContents) return { ok: false };
+  const v = validateUiSet(key, value);
+  if (!v.ok) return { ok: false };
+  if (key === 'discord' && v.value && !settings.discordClientId) return { ok: false, needsId: true };
+  UI_SETTERS[key](v.value);
+  return { ok: true };
+});
+
+async function listRollbackTargets() {
+  const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json' } });
+  if (!res.ok) throw new Error(`GitHub ${res.status}`);
+  return pickRollbackTargets(await res.json(), app.getVersion());
+}
+
+const rollback = createRollback({
+  fetch: (url) => net.fetch(url),
+  writeFile: (file, buf) => fs.promises.writeFile(file, buf),
+  tmpDir: () => app.getPath('temp'),
+  spawn: (file, args) => require('node:child_process').spawn(file, args, { detached: true, stdio: 'ignore' }).unref(),
+  markBlocked: (leaving) => {
+    settings.blockedVersion = leaving;
+    settings.skipWindowOnce = true;
+    persist();
+  },
+  quit: () => setTimeout(() => app.quit(), 300),
+});
+
+const UI_ACTIONS = {
+  copyToken: () => {
+    clipboard.writeText(settings.token);
+    return { ok: true };
+  },
+  openExtensionFolder: () => {
+    shell.openPath(extensionDestDir());
+    return { ok: true };
+  },
+  saveDebugLog: () => {
+    saveDebugLog();
+    return { ok: true };
+  },
+  pasteDiscordId: async () => {
+    let text = '';
+    try {
+      text = String(await clipboard.readText()).trim();
+    } catch (e) {
+      debugLog.add('discord', { event: 'clipboard-error', detail: e.message });
+    }
+    if (!CLIENT_ID_RE.test(text)) return { ok: false };
+    settings.discordClientId = text;
+    persist();
+    discord.setClientId(text);
+    buildMenu();
+    return { ok: true };
+  },
+  checkUpdates: () => {
+    updater.checkNow(true);
+    return { ok: true };
+  },
+  restartToUpdate: () => {
+    updater.restartToUpdate();
+    return { ok: true };
+  },
+  listVersions: async () => {
+    try {
+      return { ok: true, versions: await listRollbackTargets() };
+    } catch (e) {
+      debugLog.add('rollback', { error: e.message });
+      return { ok: false };
+    }
+  },
+  goBack: async (version) => {
+    if (!installedBuild) return { ok: false, error: 'not installed' };
+    let target;
+    try {
+      target = (await listRollbackTargets()).find((t) => t.version === version);
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+    if (!target) return { ok: false, error: 'version not available' };
+    const res = await rollback.run(target, app.getVersion());
+    if (!res.ok) debugLog.add('rollback', { error: res.error });
+    return res;
+  },
+};
+
+ipcMain.handle('ui:action', (event, name, arg) => {
+  if (!settingsWin || event.sender !== settingsWin.webContents || !isUiAction(name)) return { ok: false };
+  return UI_ACTIONS[name](arg);
+});
 
 ipcMain.on('drag-start', startDrag);
 ipcMain.on('drag-end', endDrag);
@@ -478,6 +623,13 @@ const updater = createUpdater({
   // electron-updater is only loaded in a packaged run, so mock/dev runs never touch it
   autoUpdater: updaterEnabled ? require('electron-updater').autoUpdater : null,
   isPackaged: updaterEnabled,
+  // after going back, versions up to the one we left are skipped
+  isAllowed: (v) => !settings.blockedVersion || compareVersions(v, settings.blockedVersion) > 0,
+  isAutoEnabled: () => settings.autoUpdate,
+  beforeRestart: () => {
+    settings.skipWindowOnce = true;
+    persist();
+  },
   onState: (s) => {
     updateState = s;
     if (s.status === 'error') debugLog.add('update', { error: s.error });
@@ -488,6 +640,10 @@ const updater = createUpdater({
 if (!mockArg && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  // starting the app again (desktop icon) brings up the settings window of the one already running
+  app.on('second-instance', () => {
+    if (settings) openSettingsWindow();
+  });
   app.on('window-all-closed', () => {
     // tray app: keep running without windows
   });
@@ -495,6 +651,9 @@ if (!mockArg && !app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     settingsPath = path.join(app.getPath('userData'), 'settings.json');
     settings = loadSettings(settingsPath);
+    // set by an update or a version change right before it relaunches us; read once, then cleared
+    const skipWindowOnce = settings.skipWindowOnce;
+    if (skipWindowOnce) settings.skipWindowOnce = false;
     if (!mockArg) persist();
 
     createWindow();
@@ -520,6 +679,7 @@ if (!mockArg && !app.requestSingleInstanceLock()) {
 
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '../../assets/tray.png')));
     tray.setToolTip('YT Music Widget');
+    tray.on('click', openSettingsWindow);
     buildMenu();
     if (!globalShortcut.register(HOTKEY, () => setVisible(!settings.visible))) {
       console.error(`could not register hotkey ${HOTKEY}`);
@@ -530,6 +690,7 @@ if (!mockArg && !app.requestSingleInstanceLock()) {
     discord.setEnabled(settings.discord);
     await startServer();
     updater.start();
+    if (shouldOpenSettings({ argv: args, skipOnce: skipWindowOnce })) openSettingsWindow();
   });
 
   app.on('will-quit', () => {
