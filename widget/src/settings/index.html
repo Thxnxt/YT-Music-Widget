@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; frame-src 'self'; img-src data:; style-src 'self'; script-src 'self'; font-src 'self'">
+  <title>YT Music Widget</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="appTitle">YT Music Widget</h1>
+    <div class="top-actions">
+      <button class="icon-btn" id="langBtn" type="button"><span id="langLabel">TH</span></button>
+      <button class="icon-btn" id="themeBtn" type="button">
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <div class="stage-inner" id="stageInner">
+        <iframe id="preview" src="../renderer/index.html" title="Preview" tabindex="-1" scrolling="no"></iframe>
+      </div>
+    </section>
+    <ul class="chips" id="chips"></ul>
+
+    <section class="group">
+      <h2 data-t="secWidget"></h2>
+      <div class="row"><label data-t="showWidget"></label><button class="switch" id="visible" role="switch" type="button"></button></div>
+      <div class="row">
+        <label data-t="corner"></label>
+        <div class="seg" id="corner" role="group">
+          <button type="button" data-v="top-left" aria-label="Top left">↖</button>
+          <button type="button" data-v="top-right" aria-label="Top right">↗</button>
+          <button type="button" data-v="bottom-left" aria-label="Bottom left">↙</button>
+          <button type="button" data-v="bottom-right" aria-label="Bottom right">↘</button>
+          <button type="button" data-v="custom" data-t="cornerCustom"></button>
+        </div>
+      </div>
+      <p class="hint" id="moveHint" data-t="moveHint" hidden></p>
+      <div class="row">
+        <label data-t="size"></label>
+        <div class="seg" id="size" role="group">
+          <button type="button" data-v="small">S</button>
+          <button type="button" data-v="medium">M</button>
+          <button type="button" data-v="large">L</button>
+        </div>
+      </div>
+      <div class="row">
+        <label data-t="hoverOpacity"></label>
+        <div class="seg" id="hoverOpacity" role="group">
+          <button type="button" data-v="1" data-t="hoverOff"></button>
+          <button type="button" data-v="0.5">50%</button>
+          <button type="button" data-v="0.25">25%</button>
+          <button type="button" data-v="0.1">10%</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 data-t="secStartup"></h2>
+      <div class="row">
+        <label><span data-t="autoStart"></span><small data-t="autoStartHint"></small></label>
+        <button class="switch" id="autoStart" role="switch" type="button"></button>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 data-t="secDiscord"></h2>
+      <div class="row"><label data-t="discordShow"></label><button class="switch" id="discord" role="switch" type="button"></button></div>
+      <div class="row">
+        <label><span id="idState"></span></label>
+        <button class="btn" id="pasteId" type="button" data-t="discordPaste"></button>
+      </div>
+      <p class="hint" id="discordMsg" data-t="discordHelp"></p>
+    </section>
+
+    <section class="group">
+      <h2 data-t="secUpdates"></h2>
+      <div class="row">
+        <label><span data-t="autoUpdate"></span><small data-t="autoUpdateHint"></small></label>
+        <button class="switch" id="autoUpdate" role="switch" type="button"></button>
+      </div>
+      <div class="row">
+        <label><span id="updLine"></span></label>
+        <button class="btn" id="updBtn" type="button"></button>
+      </div>
+      <p class="hint" id="blockedLine" hidden></p>
+      <ul class="versions" id="versions"></ul>
+      <p class="hint" id="versionsMsg"></p>
+    </section>
+
+    <section class="group tools">
+      <button class="btn" id="copyToken" type="button" data-t="copyToken"></button>
+      <button class="btn" id="openExt" type="button" data-t="openExtFolder"></button>
+      <button class="btn" id="saveLog" type="button" data-t="saveLog"></button>
+    </section>
+  </main>
+
+  <script src="strings.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>
