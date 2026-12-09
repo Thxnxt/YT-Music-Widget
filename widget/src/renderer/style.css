@@ -177,4 +177,22 @@ body.playing .eq i { animation-play-state: running; }
   background: var(--accent-light, #fff);
 }
 
+/* optional playback buttons: they sit under the time row and the card stays solid while they are on */
+.controls { display: none; }
+body.with-controls .timing { padding-top: 9px; gap: 6px; }
+body.with-controls .controls { display: flex; align-items: center; justify-content: center; gap: 22px; height: 22px; }
+body.with-controls.hover .bar { opacity: 1; }
+.controls button {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: #fff; opacity: 0.85; cursor: pointer;
+}
+.controls button:hover { opacity: 1; background: rgba(255, 255, 255, 0.16); }
+.controls button:active { transform: scale(0.92); }
+.controls svg { width: 16px; height: 16px; fill: currentColor; }
+.controls .i-play { display: none; }
+body:not(.playing) .controls .i-play { display: block; }
+body:not(.playing) .controls .i-pause { display: none; }
+body.moving .controls { pointer-events: none; }
+
 img:not([src]) { display: none; }

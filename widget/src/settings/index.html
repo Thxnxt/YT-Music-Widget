@@ -31,6 +31,10 @@
       <h2 data-t="secWidget"></h2>
       <div class="row"><label data-t="showWidget"></label><button class="switch" id="visible" role="switch" type="button"></button></div>
       <div class="row">
+        <label><span data-t="showControls"></span><small data-t="showControlsHint"></small></label>
+        <button class="switch" id="controls" role="switch" type="button"></button>
+      </div>
+      <div class="row">
         <label data-t="corner"></label>
         <div class="seg" id="corner" role="group">
           <button type="button" data-v="top-left" aria-label="Top left">↖</button>
@@ -89,7 +93,10 @@
         <button class="btn" id="updBtn" type="button"></button>
       </div>
       <p class="hint" id="blockedLine" hidden></p>
-      <ul class="versions" id="versions"></ul>
+      <details class="older" id="older" hidden>
+        <summary data-t="versionsToggle"></summary>
+        <ul class="versions" id="versions"></ul>
+      </details>
       <p class="hint" id="versionsMsg"></p>
     </section>
 

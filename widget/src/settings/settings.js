@@ -2,8 +2,6 @@
   const api = window.settingsApi;
   const { t: tr } = window.YtmStrings;
   const $ = (id) => document.getElementById(id);
-  const PREVIEW_SCALE = 0.7;
-  const SCALES = { small: 0.8, medium: 1, large: 1.3 };
 
   let state = null;
   let lang = 'en';
@@ -95,6 +93,7 @@
     const msg = $('versionsMsg');
     ul.replaceChildren();
     msg.className = 'hint';
+    $('older').hidden = true;
     if (!st.canRollback) { msg.textContent = t('versionsUnsupported'); return; }
     if (goingBack) { msg.textContent = t('goBackWorking', { to: `v${goingBack}` }); return; }
     if (versions.status === 'loading' || versions.status === 'idle') { msg.textContent = t('versionsLoading'); return; }
@@ -102,10 +101,7 @@
     if (versions.error) { msg.textContent = t('goBackFailed', { e: versions.error }); msg.classList.add('bad'); } else {
       msg.textContent = versions.list.length ? t('goBackHint', { v: st.version }) : t('versionsNone');
     }
-    const cur = document.createElement('li');
-    cur.className = 'current';
-    cur.textContent = t('current', { v: `v${st.version}` });
-    ul.append(cur);
+    $('older').hidden = versions.list.length === 0;
     for (const v of versions.list) {
       const li = document.createElement('li');
       const name = document.createElement('span');
@@ -167,20 +163,30 @@
     setSwitch('autoStart', s.autoStart);
     setSwitch('discord', s.discord);
     setSwitch('autoUpdate', s.autoUpdate);
+    setSwitch('controls', s.controls);
     $('autoStart').disabled = !state.status.canRollback;
     renderDiscord(s);
     renderChips(state.status);
     renderUpdates(state.status);
     renderVersions(state.status);
 
-    const k = PREVIEW_SCALE * SCALES[s.size];
+    layoutPreview();
+    toPreview('hoverOpacity', s.hoverOpacity);
+    toPreview('controls', s.controls);
+  }
+
+  // The preview card always fills the stage width (the real card's size is the S/M/L setting).
+  function layoutPreview() {
+    if (!state) return;
+    const full = Math.max(0.3, (stage.clientWidth - 24) / 540);
+    const k = full;
     preview.style.transform = `scale(${k})`;
     $('stageInner').style.width = `${540 * k}px`;
     $('stageInner').style.height = `${80 * k}px`;
     preview.style.marginLeft = `${(540 * k - 540) / 2}px`;
     preview.style.marginTop = `${(80 * k - 80) / 2}px`;
-    toPreview('hoverOpacity', s.hoverOpacity);
   }
+  new ResizeObserver(layoutPreview).observe(stage);
 
   function apply(next) {
     const first = !state;
@@ -193,7 +199,7 @@
   api.getState().then(apply);
   showTrack();
 
-  for (const id of ['visible', 'autoStart', 'discord', 'autoUpdate']) {
+  for (const id of ['visible', 'autoStart', 'discord', 'autoUpdate', 'controls']) {
     $(id).addEventListener('click', async () => {
       const res = await api.set(id, !state.settings[id]);
       if (id === 'discord' && res && res.needsId) { notice = { key: 'discordNeedsId', tone: 'bad' }; renderDiscord(state.settings); }
