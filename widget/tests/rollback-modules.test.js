@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { compareVersions } = require('../src/main/versions');
 const { pickRollbackTargets, isTrustedInstallerUrl, installerName } = require('../src/main/releases');
 const { createRollback } = require('../src/main/rollback');
-const { shouldOpenSettings } = require('../src/main/launch');
+const { shouldOpenSettings, appArgs } = require('../src/main/launch');
 
 test('compareVersions orders dotted numbers numerically and ignores a leading v', () => {
   assert.equal(compareVersions('0.4.10', '0.4.9'), 1);
@@ -20,13 +20,18 @@ const rel = (v, over = {}) => ({
   ...over,
 });
 
-test('pickRollbackTargets: only older releases that really have the installer, newest first, at most 5', () => {
-  const releases = [rel('0.4.8'), rel('0.4.7'), rel('0.4.6'), rel('0.4.2', { assets: [] }), rel('0.4.5', { draft: true }), rel('0.4.4', { prerelease: true }), rel('0.4.3'), rel('0.4.0'), rel('0.3.0'), rel('0.2.0'), rel('0.1.0'), { tag_name: 'nightly', assets: [] }];
-  const got = pickRollbackTargets(releases, '0.4.8');
-  assert.deepEqual(got.map((r) => r.version), ['0.4.7', '0.4.6', '0.4.3', '0.4.0', '0.3.0']);
-  assert.equal(got[0].url, 'https://github.com/Thxnxt/YT-Music-Widget/releases/download/v0.4.7/YT-Music-Widget-Setup-0.4.7.exe');
-  assert.deepEqual(pickRollbackTargets('nope', '0.4.8'), []);
-  assert.deepEqual(pickRollbackTargets([rel('0.4.8')], '0.4.8'), []);
+test('pickRollbackTargets: only older releases that really have the installer, newest first, at most 3', () => {
+  const releases = [rel('0.9.0'), rel('0.8.0'), rel('0.7.0'), rel('0.6.2', { assets: [] }), rel('0.6.5', { draft: true }), rel('0.6.4', { prerelease: true }), rel('0.6.1'), rel('0.6.0'), rel('0.5.0'), { tag_name: 'nightly', assets: [] }];
+  const got = pickRollbackTargets(releases, '0.9.0');
+  assert.deepEqual(got.map((r) => r.version), ['0.8.0', '0.7.0', '0.6.1']);
+  assert.equal(got[0].url, 'https://github.com/Thxnxt/YT-Music-Widget/releases/download/v0.8.0/YT-Music-Widget-Setup-0.8.0.exe');
+  assert.deepEqual(pickRollbackTargets('nope', '0.9.0'), []);
+  assert.deepEqual(pickRollbackTargets([rel('0.9.0')], '0.9.0'), []);
+});
+
+test('versions before 0.5.0 are never offered: they would update themselves straight back', () => {
+  const got = pickRollbackTargets([rel('0.5.1'), rel('0.5.0'), rel('0.4.8'), rel('0.4.7')], '0.5.1');
+  assert.deepEqual(got.map((r) => r.version), ['0.5.0']);
 });
 
 test('isTrustedInstallerUrl accepts only this repo\'s release installer over https', () => {
@@ -79,4 +84,10 @@ test('shouldOpenSettings: opens on a manual start, stays hidden for autostart, a
   assert.equal(shouldOpenSettings({ argv: ['--hidden'] }), false);
   assert.equal(shouldOpenSettings({ argv: [], skipOnce: true }), false);
   assert.equal(shouldOpenSettings({ argv: [], mock: true }), false);
+});
+
+test('appArgs keeps the first real argument of an installed app (the autostart flag)', () => {
+  assert.deepEqual(appArgs(['C:\\App\\YT Music Widget.exe', '--autostart'], false), ['--autostart']);
+  assert.deepEqual(appArgs(['electron', '.', '--mock'], true), ['--mock']);
+  assert.equal(shouldOpenSettings({ argv: appArgs(['x.exe', '--autostart'], false) }), false);
 });

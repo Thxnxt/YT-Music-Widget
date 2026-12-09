@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { buildUiState, validateUiSet, isUiAction } = require('../src/main/ui-state');
 const { statusCode } = require('../src/main/extension-status');
 
-const settings = { visible: true, corner: 'top-left', size: 'large', hoverOpacity: 0.5, autoStart: true, discord: true, discordClientId: '123', autoUpdate: true, theme: 'dark', language: '', blockedVersion: '' };
+const settings = { controls: false, visible: true, corner: 'top-left', size: 'large', hoverOpacity: 0.5, autoStart: true, discord: true, discordClientId: '123', autoUpdate: true, theme: 'dark', language: '', blockedVersion: '' };
 const base = { settings, version: '0.5.0', packaged: true, ext: { connected: true, extVersion: '0.5.0', bundledVersion: '0.5.0', now: 1 }, discord: { code: 'showing' }, discordLine: 'x', update: { status: 'idle' }, locale: 'th-TH' };
 
 test('state exposes plain values, language resolved from locale, never a token', () => {
@@ -37,4 +37,10 @@ test('validateUiSet whitelists keys and values', () => {
   assert.equal(validateUiSet('theme', 'light').ok, true);
   assert.equal(isUiAction('goBack'), true);
   assert.equal(isUiAction('rm'), false);
+});
+
+test('the playback buttons toggle is a boolean setting, off by default', () => {
+  assert.equal(validateUiSet('controls', true).ok, true);
+  assert.equal(validateUiSet('controls', 'on').ok, false);
+  assert.equal(buildUiState(base).settings.controls, false);
 });

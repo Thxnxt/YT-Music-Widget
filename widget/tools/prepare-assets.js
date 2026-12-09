@@ -34,6 +34,8 @@ if (require.main === module) {
     iconB64Path: path.join(root, 'assets', 'tray.png.b64'),
     iconDestPath: path.join(root, 'assets', 'tray.png'),
   });
+  // the app icon (window, installer, exe) is the same picture at 512 px
+  fs.writeFileSync(path.join(root, 'assets', 'icon.png'), Buffer.from(fs.readFileSync(path.join(root, 'assets', 'icon.png.b64'), 'utf8').trim(), 'base64'));
   console.log('assets prepared');
 }
 

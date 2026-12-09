@@ -4,4 +4,5 @@ dist
 widget/src/renderer/fonts/*.woff2
 widget/src/renderer/fonts/LICENSE-*
 widget/assets/tray.png
+widget/assets/icon.png
 package-lock.json

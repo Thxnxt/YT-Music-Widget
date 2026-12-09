@@ -50,3 +50,12 @@ test('t fills placeholders and falls back to the key for unknown text', () => {
   assert.equal(t('en', 'nope'), 'nope');
   assert.equal(t('xx', 'showWidget'), 'Show widget');
 });
+
+test('controls defaults to off and ignores a non-boolean value', () => {
+  const f = tmp();
+  assert.equal(loadSettings(f).controls, false);
+  fs.writeFileSync(f, JSON.stringify({ controls: 'yes' }));
+  assert.equal(loadSettings(f).controls, false);
+  fs.writeFileSync(f, JSON.stringify({ controls: true }));
+  assert.equal(loadSettings(f).controls, true);
+});
