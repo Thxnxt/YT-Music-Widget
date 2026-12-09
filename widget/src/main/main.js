@@ -18,7 +18,7 @@ const nodeNet = require('node:net');
 const { compareVersions } = require('./versions');
 const { pickRollbackTargets, REPO } = require('./releases');
 const { createRollback } = require('./rollback');
-const { shouldOpenSettings } = require('./launch');
+const { shouldOpenSettings, appArgs } = require('./launch');
 const { buildUiState, validateUiSet, isUiAction } = require('./ui-state');
 
 const debugLog = createDebugLog();
@@ -30,7 +30,7 @@ const HOTKEY = 'Control+Alt+M';
 // Dragging shorter than this does not count as moving the card (so a plain click does not lock it).
 const MIN_DRAG_PX = 3;
 
-const args = process.argv.slice(2);
+const args = appArgs(process.argv, process.defaultApp);
 const mockArg = args.find((a) => a === '--mock' || a.startsWith('--mock='));
 const mockKind = mockArg && mockArg.includes('=') ? mockArg.split('=')[1] : 'normal';
 const shotIdx = args.indexOf('--screenshot');
@@ -108,11 +108,21 @@ function applySize() {
   reposition();
 }
 
+let cardHovered = false;
+// The card ignores the mouse (clicks go to the window behind) except while it is being moved, or while the
+// pointer is over it and the playback buttons are on.
+function applyMouse() {
+  if (!win || win.isDestroyed()) return;
+  win.setIgnoreMouseEvents(!(moveMode || (settings && settings.controls && cardHovered)));
+}
+
 const hoverWatcher = createHoverWatcher({
   // the poll can fire once more while the app quits and the window is already gone
   getBounds: () => (win && !win.isDestroyed() ? win.getBounds() : { x: 0, y: 0, width: 0, height: 0 }),
   getCursor: () => screen.getCursorScreenPoint(),
   onChange: (hovered) => {
+    cardHovered = hovered;
+    applyMouse();
     if (win && !win.isDestroyed()) win.webContents.send('hover-update', hovered);
   },
 });
@@ -229,7 +239,7 @@ function setMoveMode(on) {
     persist();
   }
   if (win && !win.isDestroyed()) {
-    win.setIgnoreMouseEvents(!on);
+    applyMouse();
     win.webContents.send('move-mode', on);
   }
   applyVisibility();
@@ -270,6 +280,15 @@ function endDrag() {
   // after a real drag the card locks itself again so it never keeps blocking clicks by accident
   const moved = dragStartPos && Math.hypot(b.x - dragStartPos.x, b.y - dragStartPos.y) >= MIN_DRAG_PX;
   if (moved) setMoveMode(false);
+}
+
+function setControls(on) {
+  settings.controls = Boolean(on);
+  persist();
+  sendToWindow('controls', settings.controls);
+  sendPreview('controls', settings.controls);
+  applyMouse();
+  buildMenu();
 }
 
 function setSize(name) {
@@ -420,6 +439,7 @@ function openSettingsWindow() {
     minWidth: 480,
     minHeight: 520,
     title: 'YT Music Widget',
+    icon: path.join(__dirname, '../../assets/icon.png'),
     autoHideMenuBar: true,
     show: false,
     backgroundColor: '#14151a',
@@ -451,6 +471,7 @@ const UI_SETTERS = {
   size: setSize,
   hoverOpacity: setHoverOpacity,
   autoStart: setAutoStart,
+  controls: setControls,
   discord: (on) => setDiscord(on),
   autoUpdate: (on) => {
     settings.autoUpdate = on;
@@ -563,6 +584,11 @@ ipcMain.handle('ui:action', (event, name, arg) => {
   return UI_ACTIONS[name](arg);
 });
 
+ipcMain.on('control', (event, action) => {
+  if (!win || event.sender !== win.webContents || !settings.controls || !server) return;
+  server.sendCommand(action);
+});
+
 ipcMain.on('drag-start', startDrag);
 ipcMain.on('drag-end', endDrag);
 
@@ -580,6 +606,7 @@ function createWindow() {
     win.webContents.send('hover-opacity', settings.hoverOpacity);
     win.webContents.send('accent-update', lastAccent);
     win.webContents.send('move-mode', moveMode);
+    win.webContents.send('controls', settings.controls);
   });
   win.loadFile(path.join(__dirname, '../renderer/index.html'));
   reposition();
