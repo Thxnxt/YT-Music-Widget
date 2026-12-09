@@ -2,7 +2,7 @@
 // The settings window forwards the same events the main process sends to the real card.
 (function () {
   if (window.widget) return;
-  const handlers = { track: [], hover: [], accent: [], hoverOpacity: [], moveMode: [] };
+  const handlers = { track: [], hover: [], accent: [], hoverOpacity: [], moveMode: [], controls: [] };
   window.addEventListener('message', (e) => {
     if (e.source !== window.parent || !e.data || typeof e.data !== 'object') return;
     const list = handlers[e.data.channel];
@@ -15,6 +15,8 @@
     onAccent: on('accent'),
     onHoverOpacity: on('hoverOpacity', Number),
     onMoveMode: on('moveMode', Boolean),
+    onControls: on('controls', Boolean),
+    control() {},
     dragStart() {},
     dragEnd() {},
     reportDisplay() {},

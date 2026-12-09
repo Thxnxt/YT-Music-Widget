@@ -11,6 +11,10 @@ contextBridge.exposeInMainWorld('widget', {
   onHoverOpacity: (cb) => ipcRenderer.on('hover-opacity', (_event, v) => cb(Number(v))),
   // cb receives true while the card is in move mode (it takes the mouse so it can be dragged).
   onMoveMode: (cb) => ipcRenderer.on('move-mode', (_event, on) => cb(Boolean(on))),
+  // cb receives true while the optional playback buttons are switched on.
+  onControls: (cb) => ipcRenderer.on('controls', (_event, on) => cb(Boolean(on))),
+  // action is 'prev', 'toggle' or 'next'; main checks it before anything is sent on
+  control: (action) => ipcRenderer.send('control', String(action)),
   dragStart: () => ipcRenderer.send('drag-start'),
   dragEnd: () => ipcRenderer.send('drag-end'),
   // what the card currently shows, for the tray's debug log

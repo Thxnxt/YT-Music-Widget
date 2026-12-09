@@ -98,6 +98,11 @@ window.widget.onMoveMode((on) => {
   document.body.classList.toggle('moving', on);
   render();
 });
+window.widget.onControls((on) => document.body.classList.toggle('with-controls', on));
+document.getElementById('controls').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]');
+  if (b && !moving) window.widget.control(b.dataset.a);
+});
 document.addEventListener('mousedown', (e) => {
   if (moving && e.button === 0) window.widget.dragStart();
 });

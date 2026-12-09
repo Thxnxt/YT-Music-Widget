@@ -37,6 +37,7 @@ function loadSettings(filePath) {
     blockedVersion: typeof saved.blockedVersion === 'string' && /^\d+(\.\d+)*$/.test(saved.blockedVersion) ? saved.blockedVersion : '',
     // set just before the app restarts itself for an update or rollback, so the settings window stays closed
     skipWindowOnce: saved.skipWindowOnce === true,
+    controls: typeof saved.controls === 'boolean' ? saved.controls : false, // prev / pause / next buttons on the card
     visible: typeof saved.visible === 'boolean' ? saved.visible : true,
     token: typeof saved.token === 'string' && /^[0-9a-f]{32}$/.test(saved.token) ? saved.token : freshToken(),
   };

@@ -17,6 +17,7 @@ function buildUiState({ settings, version, packaged, ext, discord, discordLine, 
       discord: settings.discord,
       hasDiscordId: Boolean(settings.discordClientId),
       autoUpdate: settings.autoUpdate,
+      controls: settings.controls,
       theme: settings.theme,
       language: effectiveLanguage(settings.language, locale),
     },
@@ -33,7 +34,7 @@ function buildUiState({ settings, version, packaged, ext, discord, discordLine, 
   };
 }
 
-const BOOLEANS = new Set(['visible', 'autoStart', 'discord', 'autoUpdate']);
+const BOOLEANS = new Set(['visible', 'autoStart', 'discord', 'autoUpdate', 'controls']);
 const CHOICES = { corner: CORNERS, size: SIZES, hoverOpacity: HOVER_OPACITIES, theme: THEMES, language: LANGUAGES };
 
 // The window asks to change a setting by name; anything unknown or out of range is refused.
