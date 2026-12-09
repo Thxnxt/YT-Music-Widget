@@ -374,6 +374,16 @@ function saveDebugLog() {
   }
 }
 
+// A manual check is the user asking for the newest version, so it lifts the pause set by going back.
+function manualUpdateCheck() {
+  if (settings.blockedVersion) {
+    settings.blockedVersion = '';
+    persist();
+    buildMenu();
+  }
+  updater.checkNow(true);
+}
+
 function currentStatus() {
   return statusLabel({ connected, rejectedAt, now: Date.now(), extVersion, bundledVersion: extensionVersion });
 }
@@ -393,7 +403,7 @@ function buildMenu() {
           openSettings: openSettingsWindow,
           setVisible,
           setDiscord,
-          checkUpdates: () => updater.checkNow(true),
+          checkUpdates: manualUpdateCheck,
           restartToUpdate: () => updater.restartToUpdate(),
           quit: () => app.quit(),
         },
@@ -549,7 +559,7 @@ const UI_ACTIONS = {
     return { ok: true };
   },
   checkUpdates: () => {
-    updater.checkNow(true);
+    manualUpdateCheck();
     return { ok: true };
   },
   restartToUpdate: () => {
