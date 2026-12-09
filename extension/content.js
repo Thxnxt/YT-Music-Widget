@@ -44,6 +44,26 @@
     }
   }
 
+  // The widget's playback buttons press the same buttons as the player bar.
+  const BUTTONS = { prev: '.previous-button', toggle: '.play-pause-button', next: '.next-button' };
+  function runCommand(action) {
+    if (!Object.prototype.hasOwnProperty.call(BUTTONS, action)) return;
+    const button = document.querySelector(`ytmusic-player-bar ${BUTTONS[action]}`);
+    if (button) {
+      button.click();
+      return;
+    }
+    const video = pickVideo(document.querySelectorAll('video'), activeVideo);
+    if (video && action === 'toggle') (video.paused ? video.play() : video.pause());
+  }
+  try {
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg && msg.kind === 'command') runCommand(msg.action);
+    });
+  } catch {
+    // extension was reloaded: this content script is orphaned
+  }
+
   setInterval(sample, 1000);
   // media events do not bubble, so listen in the capture phase on the document
   for (const evt of ['play', 'pause', 'seeked', 'loadedmetadata']) document.addEventListener(evt, sample, true);

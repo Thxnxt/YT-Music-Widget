@@ -6,6 +6,8 @@ const ALLOWED_ORIGIN_PREFIX = 'chrome-extension://';
 // Larger than the 4096-byte message limit so oversize messages reach validateMessage and
 // are closed with 1008; anything bigger than this is cut off by ws itself (code 1009).
 const MAX_PAYLOAD = 16384;
+// What the widget may ask the extension to do on the player.
+const COMMANDS = ['prev', 'toggle', 'next'];
 
 function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconnect, onConnect = () => {}, onReject = () => {}, extensionVersion }) {
   return new Promise((resolve, reject) => {
@@ -78,6 +80,18 @@ function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconne
       resolve({
         port: wss.address().port,
         host: HOST,
+        // tells every connected extension to press a player button; returns how many were told
+        sendCommand: (action) => {
+          if (!COMMANDS.includes(action)) return 0;
+          let sent = 0;
+          for (const ws of authed.keys()) {
+            if (ws.readyState === ws.OPEN) {
+              ws.send(JSON.stringify({ type: 'command', action }));
+              sent++;
+            }
+          }
+          return sent;
+        },
         close: () =>
           new Promise((done) => {
             for (const [ws, timer] of authed) {
@@ -93,4 +107,4 @@ function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconne
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, COMMANDS };

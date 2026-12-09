@@ -1,6 +1,6 @@
 (function () {
   // entries: Array<{tabId, snapshot, updatedAt}>. Prefer a playing tab, then the most recently updated.
-  function pickActive(entries) {
+  function pickActiveEntry(entries) {
     let best = null;
     for (const e of entries) {
       if (
@@ -11,10 +11,21 @@
         best = e;
       }
     }
+    return best;
+  }
+
+  function pickActive(entries) {
+    const best = pickActiveEntry(entries);
     return best ? best.snapshot : null;
   }
 
-  const api = { pickActive };
+  // the tab whose player the widget's buttons should drive
+  function pickActiveTabId(entries) {
+    const best = pickActiveEntry(entries);
+    return best ? best.tabId : null;
+  }
+
+  const api = { pickActive, pickActiveTabId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.YtmLib = Object.assign(globalThis.YtmLib || {}, api);
 })();

@@ -1,6 +1,8 @@
 importScripts('lib/active.js', 'lib/backoff.js', 'lib/reload.js');
 
-const { pickActive, nextDelay, shouldReload } = globalThis.YtmLib;
+const { pickActive, pickActiveTabId, nextDelay, shouldReload } = globalThis.YtmLib;
+// the player buttons the widget may press (the widget only ever sends these three)
+const COMMANDS = ['prev', 'toggle', 'next'];
 const WIDGET_URL = globalThis.YTM_WIDGET_URL || 'ws://127.0.0.1:47821';
 const PING_MS = 20000;
 // A tab that stops reporting (crashed, discarded, navigated away without pagehide) is dropped after this long.
@@ -27,6 +29,14 @@ function currentMessage() {
   const entries = [...tabs].map(([tabId, e]) => ({ tabId, snapshot: e.snapshot, updatedAt: e.updatedAt }));
   const snapshot = pickActive(entries);
   return snapshot ? { type: 'track', token, ext: EXT_VERSION, ...snapshot } : { type: 'clear', token, ext: EXT_VERSION };
+}
+
+function runCommand(action) {
+  if (!COMMANDS.includes(action)) return;
+  const entries = [...tabs].map(([tabId, e]) => ({ tabId, snapshot: e.snapshot, updatedAt: e.updatedAt }));
+  const tabId = pickActiveTabId(entries);
+  if (tabId == null) return;
+  Promise.resolve(chrome.tabs.sendMessage(tabId, { kind: 'command', action })).catch(() => {});
 }
 
 function pushState() {
@@ -71,6 +81,7 @@ function connect() {
     } catch {
       return;
     }
+    if (msg && msg.type === 'command') return runCommand(msg.action);
     if (!msg || msg.type !== 'hello') return;
     const { reloadTried } = await chrome.storage.local.get('reloadTried');
     if (shouldReload(chrome.runtime.getManifest().version, msg.extensionVersion, reloadTried)) {

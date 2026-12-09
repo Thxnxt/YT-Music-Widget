@@ -32,7 +32,7 @@ function loadBackground(t, port, extra = {}) {
   const timers = new Set();
   const sockets = new Set();
   const handlers = {};
-  const calls = { reload: 0, injected: [] };
+  const calls = { reload: 0, injected: [], sent: [] };
   const stored = { token: TOKEN, ...(extra.STORED || {}) };
   let dead = false; // after cleanup, background.js must not be able to schedule new timers (reconnects)
   const sandbox = {
@@ -80,6 +80,9 @@ function loadBackground(t, port, extra = {}) {
       tabs: {
         onRemoved: { addListener: (f) => (handlers.removed = f) },
         query: async () => (extra.OPEN_TABS || []).map((id) => ({ id })),
+        sendMessage: async (id, m) => {
+          calls.sent.push([id, m.kind, m.action]);
+        },
       },
       scripting: {
         executeScript: async (o) => {
@@ -223,4 +226,19 @@ test('every message the extension sends reports its own version', async (t) => {
   handlers.removed(1);
   await until(() => messages.at(-1)?.type === 'clear');
   assert.equal(messages.at(-1).ext, '0.3.0');
+});
+
+test('a command from the widget is sent to the player tab that is playing; unknown commands are ignored', async (t) => {
+  const port = await freePort();
+  const server = await createServer({ port, token: TOKEN, onMessage() {}, onDisconnect() {} });
+  t.after(() => server.close());
+  const { snap, calls } = loadBackground(t, port);
+  await new Promise((r) => setTimeout(r, 300));
+  snap(4, 'Paused one', false);
+  snap(9, 'Playing one', true);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(server.sendCommand('toggle'), 1);
+  await until(() => calls.sent.length === 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.sent[0])), [9, 'command', 'toggle']);
+  assert.equal(server.sendCommand('format-disk'), 0);
 });
