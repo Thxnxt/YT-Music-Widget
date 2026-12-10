@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { dominantColor, accentVars } = require('../src/renderer/accent');
 const { isAllowedCoverUrl, createCoverColorLoader } = require('../src/main/cover-color');
 const { dragBounds, createDragger } = require('../src/main/drag');
-const { scaledSize, scaleFor, HOVER_OPACITIES } = require('../src/main/sizes');
+const { scaledSize, scaleFor } = require('../src/main/sizes');
 const { compareVersions, statusLabel } = require('../src/main/extension-status');
 
 // BGRA bitmap from [r,g,b,a] pixels
@@ -112,7 +112,8 @@ test('sizes: scaled card size and fallbacks', () => {
   assert.deepEqual(scaledSize({ width: 540, height: 80 }, 'medium'), { width: 540, height: 80 });
   assert.deepEqual(scaledSize({ width: 540, height: 80 }, 'large'), { width: 702, height: 104 });
   assert.equal(scaleFor('bogus'), 1);
-  assert.deepEqual(HOVER_OPACITIES, [0.1, 0.25, 0.5, 1]);
+  assert.deepEqual(scaledSize({ width: 540, height: 80 }, 150), { width: 810, height: 120 });
+  assert.deepEqual(scaledSize({ width: 540, height: 80 }, 70), { width: 378, height: 56 });
 });
 
 test('compareVersions', () => {

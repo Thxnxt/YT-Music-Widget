@@ -15,7 +15,7 @@ const TOKEN = 't'.repeat(32);
 test('settings: new fields have defaults and custom is a corner', () => {
   const s = loadSettings(tmp());
   assert.ok(CORNERS.includes('custom'));
-  assert.equal(s.size, 'medium');
+  assert.equal(s.size, 100);
   assert.equal(s.hoverOpacity, 0.25);
   assert.equal(s.autoStart, true);
   assert.equal(s.customPosition, null);
@@ -24,17 +24,17 @@ test('settings: new fields have defaults and custom is a corner', () => {
 test('settings: valid values round-trip, invalid ones fall back', () => {
   const f = tmp();
   const s = loadSettings(f);
-  Object.assign(s, { corner: 'custom', customPosition: { x: 10.4, y: -5 }, size: 'large', hoverOpacity: 0.5, autoStart: false });
+  Object.assign(s, { corner: 'custom', customPosition: { x: 10.4, y: -5 }, size: 130, hoverOpacity: 0.5, autoStart: false });
   saveSettings(f, s);
   const back = loadSettings(f);
   assert.equal(back.corner, 'custom');
   assert.deepEqual(back.customPosition, { x: 10, y: -5 });
-  assert.equal(back.size, 'large');
+  assert.equal(back.size, 130);
   assert.equal(back.hoverOpacity, 0.5);
   assert.equal(back.autoStart, false);
-  fs.writeFileSync(f, JSON.stringify({ size: 'huge', hoverOpacity: 0.33, autoStart: 'yes', customPosition: { x: 'a', y: 1 } }));
+  fs.writeFileSync(f, JSON.stringify({ size: 'huge', hoverOpacity: 'x', autoStart: 'yes', customPosition: { x: 'a', y: 1 } }));
   const bad = loadSettings(f);
-  assert.equal(bad.size, 'medium');
+  assert.equal(bad.size, 100);
   assert.equal(bad.hoverOpacity, 0.25);
   assert.equal(bad.autoStart, true);
   assert.equal(bad.customPosition, null);
