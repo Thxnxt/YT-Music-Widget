@@ -32,9 +32,9 @@ function fakes(textWidth, boxWidth) {
     _text: '',
     get textContent() { return this._text; },
     set textContent(v) { this._text = v; },
-    get scrollWidth() { return this._text === '' ? 0 : this._text.includes('  ') ? textWidth * 2 + 48 : textWidth; },
+    get scrollWidth() { return this._text === '' ? 0 : this._text.includes('  ') ? textWidth * 2 + 48 : textWidth; },
     animate(keyframes, opts) {
-      const a = { keyframes, opts, cancelled: false, cancel() { this.cancelled = true; } };
+      const a = { keyframes, opts, cancelled: false, paused: false, cancel() { this.cancelled = true; }, pause() { this.paused = true; }, play() { this.paused = false; } };
       anims.push(a);
       return a;
     },
@@ -45,7 +45,7 @@ function fakes(textWidth, boxWidth) {
 
 test('createMarquee leaves fitting text alone', () => {
   const { trackEl, boxEl, anims } = fakes(100, 200);
-  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
+  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
   m.setText('Short');
   assert.equal(trackEl.textContent, 'Short');
   assert.equal(anims.length, 0);
@@ -53,17 +53,17 @@ test('createMarquee leaves fitting text alone', () => {
 
 test('createMarquee animates overflowing text with the text duplicated around the gap', () => {
   const { trackEl, boxEl, anims } = fakes(500, 200);
-  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
+  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
   m.setText('Long long');
   assert.equal(anims.length, 1);
   assert.equal(anims[0].opts.iterations, Infinity);
   assert.equal(anims[0].opts.duration, 15700);
-  assert.equal(trackEl.textContent, 'Long long  Long long');
+  assert.equal(trackEl.textContent, 'Long long  Long long');
 });
 
 test('createMarquee cancels the previous animation on new text', () => {
   const { trackEl, boxEl, anims } = fakes(500, 200);
-  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
+  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
   m.setText('One');
   m.setText('Two');
   assert.equal(anims.length, 2);
@@ -73,7 +73,7 @@ test('createMarquee cancels the previous animation on new text', () => {
 
 test('createMarquee empty text cancels and clears', () => {
   const { trackEl, boxEl, anims } = fakes(500, 200);
-  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
+  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
   m.setText('One');
   m.setText('');
   assert.equal(anims[0].cancelled, true);
@@ -82,7 +82,7 @@ test('createMarquee empty text cancels and clears', () => {
 
 test('createMarquee same text does not restart a running animation', () => {
   const { trackEl, boxEl, anims } = fakes(500, 200);
-  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
+  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
   m.setText('One');
   m.setText('One');
   assert.equal(anims.length, 1);
@@ -96,10 +96,10 @@ test('createMarquee remeasure re-lays out the current text (e.g. after web fonts
     _text: '',
     get textContent() { return this._text; },
     set textContent(v) { this._text = v; },
-    get scrollWidth() { return this._text.includes('\u00a0') ? width * 2 + 48 : width; },
+    get scrollWidth() { return this._text.includes(' ') ? width * 2 + 48 : width; },
     animate(k, o) { const a = { o, cancelled: false, cancel() { this.cancelled = true; } }; anims.push(a); return a; },
   };
-  const m = createMarquee({ boxEl: { clientWidth: 200 }, trackEl, gapText: '\u00a0' });
+  const m = createMarquee({ boxEl: { clientWidth: 200 }, trackEl, gapText: ' ' });
   m.setText('Song');
   assert.equal(anims.length, 0);
   width = 500; // Inter loaded, text is now wider than the box
@@ -109,4 +109,17 @@ test('createMarquee remeasure re-lays out the current text (e.g. after web fonts
   m.remeasure();
   assert.equal(anims[0].cancelled, true);
   assert.equal(trackEl.textContent, 'Song');
+});
+
+test('createMarquee setPaused stops the scrolling and resumes it, also for text set while paused', () => {
+  const { trackEl, boxEl, anims } = fakes(500, 200);
+  const m = createMarquee({ boxEl, trackEl, gapText: '  ' });
+  m.setText('One');
+  m.setPaused(true);
+  assert.equal(anims[0].paused, true);
+  m.setPaused(false);
+  assert.equal(anims[0].paused, false);
+  m.setPaused(true);
+  m.setText('Two');
+  assert.equal(anims[1].paused, true, 'a new text keeps the paused state');
 });
