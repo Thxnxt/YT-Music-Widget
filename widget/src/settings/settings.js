@@ -71,7 +71,7 @@
     el.addEventListener('input', () => {
       paintSlider(id);
       if (id === 'hoverOpacity') toPreview('hoverOpacity', Number(el.value) / 100);
-      if (!timer) timer = setTimeout(send, 60); // at most about 16 saves a second while dragging
+      if (!timer) timer = setTimeout(send, 33); // about 30 updates a second while dragging
     });
     el.addEventListener('change', () => { clearTimeout(timer); send(); dragging.delete(id); });
     el.addEventListener('pointerup', () => dragging.delete(id));

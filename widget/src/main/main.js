@@ -11,6 +11,7 @@ const { resolveSettingsDir } = require('./settings-path');
 const { syncExtension } = require('./extension-sync');
 const { normalizeSize, normalizeOpacity, scaleFor, scaledSize } = require('./sizes');
 const { createDragger } = require('./drag');
+const { createSizeAnimator } = require('./size-animator');
 const { createCoverColorLoader } = require('./cover-color');
 const { statusLabel } = require('./extension-status');
 const { createDiscordPresence, pipePaths, connectFirst, statusLabel: discordStatusLabel, CLIENT_ID_RE } = require('./discord');
@@ -99,10 +100,21 @@ function sendToWindow(channel, value) {
 }
 
 // Size is the page zoom (the layout is fixed at 540 x 80 CSS px) plus a window of the same scaled size.
-function applySize() {
+// The zoom and the window move together on every animation frame so the card grows without tearing.
+const sizeAnimator = createSizeAnimator({
+  apply: (scale) => {
+    if (!win || win.isDestroyed()) return;
+    win.webContents.setZoomFactor(scale);
+    const size = { width: Math.round(SIZE.width * scale), height: Math.round(SIZE.height * scale) };
+    win.setBounds(computeBounds(settings.corner, workAreaFor(), size, undefined, settings.customPosition));
+  },
+});
+
+function applySize(animate = false) {
   if (!win || win.isDestroyed()) return;
-  win.webContents.setZoomFactor(scaleFor(settings.size));
-  reposition();
+  const scale = scaleFor(settings.size);
+  if (animate) sizeAnimator.animateTo(scale);
+  else sizeAnimator.snapTo(scale);
 }
 
 let cardHovered = false;
@@ -288,18 +300,28 @@ function setControls(on) {
   buildMenu();
 }
 
+// While a slider is dragged the value changes many times a second: the card follows at once, but the file
+// write and the tray / settings refresh wait until the dragging pauses.
+let settleTimer = null;
+function settleLater() {
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    settleTimer = null;
+    persist();
+    buildMenu();
+  }, 250);
+}
+
 function setSize(percent) {
   settings.size = normalizeSize(percent);
-  persist();
-  applySize();
-  buildMenu();
+  applySize(true);
+  settleLater();
 }
 
 function setHoverOpacity(value) {
   settings.hoverOpacity = normalizeOpacity(value);
-  persist();
   sendToWindow('hover-opacity', settings.hoverOpacity);
-  buildMenu();
+  settleLater();
 }
 
 // Only an installed build can register itself to start with Windows (a portable exe lives in a temp folder).
@@ -674,6 +696,11 @@ if (!mockArg && !app.requestSingleInstanceLock()) {
   });
 
   app.on('will-quit', () => {
+    if (settleTimer) {
+      clearTimeout(settleTimer);
+      persist();
+    }
+    sizeAnimator.stop();
     globalShortcut.unregisterAll();
     hoverWatcher.stop();
     dragger.stop();
