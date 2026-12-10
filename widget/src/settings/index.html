@@ -46,20 +46,17 @@
       </div>
       <p class="hint" id="moveHint" data-t="moveHint" hidden></p>
       <div class="row">
-        <label data-t="size"></label>
-        <div class="seg" id="size" role="group">
-          <button type="button" data-v="small">S</button>
-          <button type="button" data-v="medium">M</button>
-          <button type="button" data-v="large">L</button>
+        <label for="size" data-t="size"></label>
+        <div class="slider">
+          <input type="range" id="size" min="70" max="150" step="5">
+          <output id="sizeOut" for="size"></output>
         </div>
       </div>
       <div class="row">
-        <label data-t="hoverOpacity"></label>
-        <div class="seg" id="hoverOpacity" role="group">
-          <button type="button" data-v="1" data-t="hoverOff"></button>
-          <button type="button" data-v="0.5">50%</button>
-          <button type="button" data-v="0.25">25%</button>
-          <button type="button" data-v="0.1">10%</button>
+        <label for="hoverOpacity" data-t="hoverOpacity"></label>
+        <div class="slider">
+          <input type="range" id="hoverOpacity" min="10" max="100" step="5">
+          <output id="hoverOpacityOut" for="hoverOpacity"></output>
         </div>
       </div>
     </section>
@@ -92,12 +89,6 @@
         <label><span id="updLine"></span></label>
         <button class="btn" id="updBtn" type="button"></button>
       </div>
-      <p class="hint" id="blockedLine" hidden></p>
-      <details class="older" id="older" hidden>
-        <summary data-t="versionsToggle"></summary>
-        <ul class="versions" id="versions"></ul>
-      </details>
-      <p class="hint" id="versionsMsg"></p>
     </section>
 
     <section class="group tools">

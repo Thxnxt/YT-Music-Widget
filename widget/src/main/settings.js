@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const THEMES = ['system', 'dark', 'light'];
 const LANGUAGES = ['th', 'en'];
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'custom'];
-const { SIZES, HOVER_OPACITIES } = require('./sizes');
+const { normalizeSize, normalizeOpacity } = require('./sizes');
 const { CLIENT_ID_RE } = require('./discord');
 
 function freshToken() {
@@ -25,17 +25,15 @@ function loadSettings(filePath) {
   return {
     corner: CORNERS.includes(saved.corner) ? saved.corner : 'bottom-right',
     customPosition,
-    size: SIZES.includes(saved.size) ? saved.size : 'medium',
-    hoverOpacity: HOVER_OPACITIES.includes(saved.hoverOpacity) ? saved.hoverOpacity : 0.25,
+    size: normalizeSize(saved.size), // percent of the base card (older versions saved small / medium / large)
+    hoverOpacity: normalizeOpacity(saved.hoverOpacity),
     autoStart: typeof saved.autoStart === 'boolean' ? saved.autoStart : true,
     discord: typeof saved.discord === 'boolean' ? saved.discord : false,
     discordClientId: typeof saved.discordClientId === 'string' && CLIENT_ID_RE.test(saved.discordClientId) ? saved.discordClientId : '',
     theme: THEMES.includes(saved.theme) ? saved.theme : 'system',
     language: LANGUAGES.includes(saved.language) ? saved.language : '', // '' = follow the Windows language
     autoUpdate: typeof saved.autoUpdate === 'boolean' ? saved.autoUpdate : true,
-    // updates up to and including this version are ignored (set when the user goes back from it)
-    blockedVersion: typeof saved.blockedVersion === 'string' && /^\d+(\.\d+)*$/.test(saved.blockedVersion) ? saved.blockedVersion : '',
-    // set just before the app restarts itself for an update or rollback, so the settings window stays closed
+    // set just before the app restarts itself for an update, so the settings window stays closed
     skipWindowOnce: saved.skipWindowOnce === true,
     controls: typeof saved.controls === 'boolean' ? saved.controls : false, // prev / pause / next buttons on the card
     visible: typeof saved.visible === 'boolean' ? saved.visible : true,
