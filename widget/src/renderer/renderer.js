@@ -39,12 +39,20 @@ function setCover(url) {
   }
 }
 
+// Only touch the page when something actually changed; a paused track then costs nothing to redraw.
+const shown = { elapsed: null, total: null, width: null };
+function setIfChanged(key, value, write) {
+  if (shown[key] === value) return;
+  shown[key] = value;
+  write(value);
+}
+
 function tick() {
   if (!track) return;
   const elapsed = interpolate(track, Date.now());
-  els.elapsed.textContent = formatTime(elapsed);
-  els.total.textContent = formatTime(track.duration);
-  els.fill.style.width = `${(progressFraction(elapsed, track.duration) * 100).toFixed(2)}%`;
+  setIfChanged('elapsed', formatTime(elapsed), (v) => { els.elapsed.textContent = v; });
+  setIfChanged('total', formatTime(track.duration), (v) => { els.total.textContent = v; });
+  setIfChanged('width', `${(progressFraction(elapsed, track.duration) * 100).toFixed(2)}%`, (v) => { els.fill.style.width = v; });
 }
 
 function reportDisplay() {
@@ -69,9 +77,9 @@ function render() {
     // in move mode the card is shown even with no music so it can be placed
     titleMarquee.setText(moving ? 'Drag to move' : '');
     artistMarquee.setText(moving ? 'ลากเพื่อย้ายตำแหน่ง' : '');
-    els.elapsed.textContent = formatTime(0);
-    els.total.textContent = formatTime(0);
-    els.fill.style.width = '0%';
+    setIfChanged('elapsed', formatTime(0), (v) => { els.elapsed.textContent = v; });
+    setIfChanged('total', formatTime(0), (v) => { els.total.textContent = v; });
+    setIfChanged('width', '0%', (v) => { els.fill.style.width = v; });
     setCover('');
     return;
   }
@@ -79,6 +87,8 @@ function render() {
   artistMarquee.setText(track.artist);
   setCover(track.cover);
   document.body.classList.toggle('playing', track.playing);
+  titleMarquee.setPaused(!track.playing);
+  artistMarquee.setPaused(!track.playing);
   tick();
   reportDisplay();
 }

@@ -18,9 +18,10 @@
   }
 
   // boxEl clips; trackEl is the inline-block no-wrap span inside it.
-  function createMarquee({ boxEl, trackEl, gapText = ' '.repeat(10) }) {
+  function createMarquee({ boxEl, trackEl, gapText = ' '.repeat(10) }) {
     let anim = null;
     let current = null;
+    let paused = false;
 
     function stop() {
       if (anim) anim.cancel();
@@ -38,6 +39,7 @@
       const gapPx = trackEl.scrollWidth - 2 * textWidth;
       const p = marqueeParams(textWidth, boxWidth, { gapPx: gapPx > 0 ? gapPx : undefined });
       anim = trackEl.animate(marqueeKeyframes(p), { duration: p.durationMs, iterations: Infinity });
+      if (paused) anim.pause();
     }
 
     function setText(text) {
@@ -46,12 +48,18 @@
       layout(text);
     }
 
+    // A paused card has nothing to scroll for; stopping the animation lets the GPU rest.
+    function setPaused(on) {
+      paused = Boolean(on);
+      if (anim) paused ? anim.pause() : anim.play();
+    }
+
     // Re-measure the current text, e.g. once the web fonts have loaded and widths changed.
     function remeasure() {
       if (current) layout(current);
     }
 
-    return { setText, remeasure };
+    return { setText, setPaused, remeasure };
   }
 
   const api = { marqueeParams, marqueeKeyframes, createMarquee };
