@@ -9,15 +9,12 @@ const { buildTrayTemplate } = require('./tray-menu');
 const { createUpdater, isUpdaterEnabled } = require('./updater');
 const { resolveSettingsDir } = require('./settings-path');
 const { syncExtension } = require('./extension-sync');
-const { SIZES, HOVER_OPACITIES, scaleFor, scaledSize } = require('./sizes');
+const { normalizeSize, normalizeOpacity, scaleFor, scaledSize } = require('./sizes');
 const { createDragger } = require('./drag');
 const { createCoverColorLoader } = require('./cover-color');
 const { statusLabel } = require('./extension-status');
 const { createDiscordPresence, pipePaths, connectFirst, statusLabel: discordStatusLabel, CLIENT_ID_RE } = require('./discord');
 const nodeNet = require('node:net');
-const { compareVersions } = require('./versions');
-const { pickRollbackTargets, REPO } = require('./releases');
-const { createRollback } = require('./rollback');
 const { shouldOpenSettings, appArgs } = require('./launch');
 const { buildUiState, validateUiSet, isUiAction } = require('./ui-state');
 
@@ -291,19 +288,17 @@ function setControls(on) {
   buildMenu();
 }
 
-function setSize(name) {
-  if (!SIZES.includes(name)) return;
-  settings.size = name;
+function setSize(percent) {
+  settings.size = normalizeSize(percent);
   persist();
   applySize();
   buildMenu();
 }
 
 function setHoverOpacity(value) {
-  if (!HOVER_OPACITIES.includes(value)) return;
-  settings.hoverOpacity = value;
+  settings.hoverOpacity = normalizeOpacity(value);
   persist();
-  sendToWindow('hover-opacity', value);
+  sendToWindow('hover-opacity', settings.hoverOpacity);
   buildMenu();
 }
 
@@ -374,16 +369,6 @@ function saveDebugLog() {
   }
 }
 
-// A manual check is the user asking for the newest version, so it lifts the pause set by going back.
-function manualUpdateCheck() {
-  if (settings.blockedVersion) {
-    settings.blockedVersion = '';
-    persist();
-    buildMenu();
-  }
-  updater.checkNow(true);
-}
-
 function currentStatus() {
   return statusLabel({ connected, rejectedAt, now: Date.now(), extVersion, bundledVersion: extensionVersion });
 }
@@ -403,7 +388,7 @@ function buildMenu() {
           openSettings: openSettingsWindow,
           setVisible,
           setDiscord,
-          checkUpdates: manualUpdateCheck,
+          checkUpdates: () => updater.checkNow(true),
           restartToUpdate: () => updater.restartToUpdate(),
           quit: () => app.quit(),
         },
@@ -512,25 +497,6 @@ ipcMain.handle('ui:set', (event, key, value) => {
   return { ok: true };
 });
 
-async function listRollbackTargets() {
-  const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json' } });
-  if (!res.ok) throw new Error(`GitHub ${res.status}`);
-  return pickRollbackTargets(await res.json(), app.getVersion());
-}
-
-const rollback = createRollback({
-  fetch: (url) => net.fetch(url),
-  writeFile: (file, buf) => fs.promises.writeFile(file, buf),
-  tmpDir: () => app.getPath('temp'),
-  spawn: (file, args) => require('node:child_process').spawn(file, args, { detached: true, stdio: 'ignore' }).unref(),
-  markBlocked: (leaving) => {
-    settings.blockedVersion = leaving;
-    settings.skipWindowOnce = true;
-    persist();
-  },
-  quit: () => setTimeout(() => app.quit(), 300),
-});
-
 const UI_ACTIONS = {
   copyToken: () => {
     clipboard.writeText(settings.token);
@@ -559,33 +525,12 @@ const UI_ACTIONS = {
     return { ok: true };
   },
   checkUpdates: () => {
-    manualUpdateCheck();
+    updater.checkNow(true);
     return { ok: true };
   },
   restartToUpdate: () => {
     updater.restartToUpdate();
     return { ok: true };
-  },
-  listVersions: async () => {
-    try {
-      return { ok: true, versions: await listRollbackTargets() };
-    } catch (e) {
-      debugLog.add('rollback', { error: e.message });
-      return { ok: false };
-    }
-  },
-  goBack: async (version) => {
-    if (!installedBuild) return { ok: false, error: 'not installed' };
-    let target;
-    try {
-      target = (await listRollbackTargets()).find((t) => t.version === version);
-    } catch (e) {
-      return { ok: false, error: e.message };
-    }
-    if (!target) return { ok: false, error: 'version not available' };
-    const res = await rollback.run(target, app.getVersion());
-    if (!res.ok) debugLog.add('rollback', { error: res.error });
-    return res;
   },
 };
 
@@ -660,8 +605,6 @@ const updater = createUpdater({
   // electron-updater is only loaded in a packaged run, so mock/dev runs never touch it
   autoUpdater: updaterEnabled ? require('electron-updater').autoUpdater : null,
   isPackaged: updaterEnabled,
-  // after going back, versions up to the one we left are skipped
-  isAllowed: (v) => !settings.blockedVersion || compareVersions(v, settings.blockedVersion) > 0,
   isAutoEnabled: () => settings.autoUpdate,
   beforeRestart: () => {
     settings.skipWindowOnce = true;
