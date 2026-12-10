@@ -8,16 +8,16 @@ const { STRINGS, effectiveLanguage, t } = require('../src/settings/strings');
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-ui-')), 's.json');
 
-test('settings: theme, language, autoUpdate, blockedVersion and skipWindowOnce have safe defaults and drop bad values', () => {
+test('settings: theme, language, autoUpdate and skipWindowOnce have safe defaults and drop bad values', () => {
   const f = tmp();
   const d = loadSettings(f);
-  assert.deepEqual([d.theme, d.language, d.autoUpdate, d.blockedVersion, d.skipWindowOnce], ['system', '', true, '', false]);
-  fs.writeFileSync(f, JSON.stringify({ theme: 'neon', language: 'fr', autoUpdate: 'no', blockedVersion: '0.4.8; rm -rf', skipWindowOnce: 'yes' }));
+  assert.deepEqual([d.theme, d.language, d.autoUpdate, d.skipWindowOnce], ['system', '', true, false]);
+  fs.writeFileSync(f, JSON.stringify({ theme: 'neon', language: 'fr', autoUpdate: 'no', skipWindowOnce: 'yes' }));
   const bad = loadSettings(f);
-  assert.deepEqual([bad.theme, bad.language, bad.autoUpdate, bad.blockedVersion, bad.skipWindowOnce], ['system', '', true, '', false]);
-  saveSettings(f, { ...d, theme: 'light', language: 'en', autoUpdate: false, blockedVersion: '0.4.8', skipWindowOnce: true });
+  assert.deepEqual([bad.theme, bad.language, bad.autoUpdate, bad.skipWindowOnce], ['system', '', true, false]);
+  saveSettings(f, { ...d, theme: 'light', language: 'en', autoUpdate: false, skipWindowOnce: true });
   const ok = loadSettings(f);
-  assert.deepEqual([ok.theme, ok.language, ok.autoUpdate, ok.blockedVersion, ok.skipWindowOnce], ['light', 'en', false, '0.4.8', true]);
+  assert.deepEqual([ok.theme, ok.language, ok.autoUpdate, ok.skipWindowOnce], ['light', 'en', false, true]);
 });
 
 test('strings: Thai and English have exactly the same keys, no empty text, same placeholders', () => {
@@ -58,4 +58,26 @@ test('controls defaults to off and ignores a non-boolean value', () => {
   assert.equal(loadSettings(f).controls, false);
   fs.writeFileSync(f, JSON.stringify({ controls: true }));
   assert.equal(loadSettings(f).controls, true);
+});
+
+test('size and hover opacity: defaults, clamping, and old small / medium / large settings carry over', () => {
+  const f = tmp();
+  assert.deepEqual([loadSettings(f).size, loadSettings(f).hoverOpacity], [100, 0.25]);
+  const load = (o) => { fs.writeFileSync(f, JSON.stringify(o)); return loadSettings(f); };
+  assert.equal(load({ size: 'small' }).size, 80);
+  assert.equal(load({ size: 'medium' }).size, 100);
+  assert.equal(load({ size: 'large' }).size, 130);
+  assert.equal(load({ size: 'huge' }).size, 100);
+  assert.equal(load({ size: 5 }).size, 70);
+  assert.equal(load({ size: 999 }).size, 150);
+  assert.equal(load({ size: 112 }).size, 110);
+  assert.equal(load({ hoverOpacity: 0.5 }).hoverOpacity, 0.5);
+  assert.equal(load({ hoverOpacity: 0.37 }).hoverOpacity, 0.35);
+  assert.equal(load({ hoverOpacity: 'x' }).hoverOpacity, 0.25);
+  assert.equal(load({ hoverOpacity: 7 }).hoverOpacity, 1);
+});
+
+test('the settings page has no leftover going-back-to-an-older-version text', () => {
+  const dead = ['goBack', 'versionsToggle', 'versionsNone', 'versionsFailed', 'versionsLoading', 'versionsUnsupported', 'updBlocked'];
+  for (const k of dead) assert.ok(!(k in STRINGS.en) && !(k in STRINGS.th), k);
 });
