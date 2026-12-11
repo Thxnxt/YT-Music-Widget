@@ -65,6 +65,8 @@ function loadBackground(t, port, extra = {}) {
           get: async () => ({ ...stored }),
           set: async (o) => {
             Object.assign(stored, o);
+            // like the real storage: tell the listener which keys changed
+            if (handlers.storage) await handlers.storage(Object.fromEntries(Object.keys(o).map((k) => [k, { newValue: o[k] }])));
           },
         },
         onChanged: { addListener: (f) => (handlers.storage = f) },
@@ -241,4 +243,42 @@ test('a command from the widget is sent to the player tab that is playing; unkno
   await until(() => calls.sent.length === 1);
   assert.deepEqual(JSON.parse(JSON.stringify(calls.sent[0])), [9, 'command', 'toggle']);
   assert.equal(server.sendCommand('format-disk'), 0);
+});
+
+const PAIR_ORIGIN = 'chrome-extension://test';
+
+test('with no token the extension pairs by itself and then delivers tracks', async (t) => {
+  const port = await freePort();
+  const messages = [];
+  const server = await createServer({ port, token: TOKEN, pairOrigins: [PAIR_ORIGIN], onMessage: (m) => messages.push(m), onDisconnect() {} });
+  t.after(() => server.close());
+  const { snap, stored } = loadBackground(t, port, { STORED: { token: '' } });
+  await until(() => stored.token === TOKEN);
+  snap(1, 'Auto Paired', true);
+  await until(() => messages.some((m) => m.type === 'track' && m.title === 'Auto Paired'));
+});
+
+test('an extension the widget does not know gets no token and sends nothing', async (t) => {
+  const port = await freePort();
+  const messages = [];
+  const rejects = [];
+  const server = await createServer({ port, token: TOKEN, pairOrigins: [], onMessage: (m) => messages.push(m), onReject: () => rejects.push(1), onDisconnect() {} });
+  t.after(() => server.close());
+  const { snap, stored } = loadBackground(t, port, { STORED: { token: '' } });
+  snap(1, 'Secret', true);
+  await new Promise((r) => setTimeout(r, 600));
+  assert.equal(stored.token, '');
+  assert.equal(messages.length, 0);
+  assert.equal(rejects.length, 0, 'asking to pair is not reported as a wrong token');
+});
+
+test('a stale token (the widget made a new one) is replaced by pairing again', async (t) => {
+  const port = await freePort();
+  const messages = [];
+  const server = await createServer({ port, token: TOKEN, pairOrigins: [PAIR_ORIGIN], onMessage: (m) => messages.push(m), onDisconnect() {} });
+  t.after(() => server.close());
+  const { snap, stored } = loadBackground(t, port, { STORED: { token: 'old-token' } });
+  snap(1, 'After Reset', true);
+  await until(() => stored.token === TOKEN, 8000);
+  await until(() => messages.some((m) => m.type === 'track' && m.title === 'After Reset'), 8000);
 });
