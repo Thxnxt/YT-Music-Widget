@@ -12,6 +12,7 @@ const { syncExtension } = require('./extension-sync');
 const { normalizeSize, normalizeOpacity, scaleFor, scaledSize } = require('./sizes');
 const { createDragger } = require('./drag');
 const { createSizeAnimator } = require('./size-animator');
+const { pairOriginsFor } = require('./extension-id');
 const { createCoverColorLoader } = require('./cover-color');
 const { statusLabel } = require('./extension-status');
 const { createDiscordPresence, pipePaths, connectFirst, statusLabel: discordStatusLabel, CLIENT_ID_RE } = require('./discord');
@@ -23,6 +24,9 @@ const debugLog = createDebugLog();
 const { createServer } = require('./server');
 const { windowOptions, SIZE } = require('./window-options');
 
+// Ids of this extension as published in an extension store (the store assigns them). The copy the app ships
+// is recognised from the key in its manifest. Only these extensions are handed the pairing token.
+const STORE_EXTENSION_IDS = [];
 const PORT = 47821;
 const HOTKEY = 'Control+Alt+M';
 // Dragging shorter than this does not count as moving the card (so a plain click does not lock it).
@@ -349,6 +353,14 @@ const extensionSrcDir = app.isPackaged ? path.join(process.resourcesPath, 'exten
 const extensionDestDir = () => path.join(app.getPath('userData'), 'extension');
 let extensionVersion;
 
+function readManifestKey() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(extensionSrcDir, 'manifest.json'), 'utf8')).key;
+  } catch {
+    return undefined;
+  }
+}
+
 function syncBundledExtension() {
   try {
     const result = syncExtension({ srcDir: extensionSrcDir, destDir: extensionDestDir() });
@@ -593,6 +605,7 @@ async function startServer() {
   try {
     server = await createServer({
       extensionVersion,
+      pairOrigins: pairOriginsFor({ manifestKey: readManifestKey(), storeIds: STORE_EXTENSION_IDS }),
       port: PORT,
       token: process.env.YTM_DEV_TOKEN || settings.token,
       onMessage: handleMessage,
