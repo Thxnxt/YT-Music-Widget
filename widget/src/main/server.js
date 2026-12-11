@@ -1,5 +1,5 @@
 const { WebSocketServer } = require('ws');
-const { validateMessage } = require('./protocol');
+const { validateMessage, isPairRequest } = require('./protocol');
 
 const HOST = '127.0.0.1';
 const ALLOWED_ORIGIN_PREFIX = 'chrome-extension://';
@@ -9,7 +9,7 @@ const MAX_PAYLOAD = 16384;
 // What the widget may ask the extension to do on the player.
 const COMMANDS = ['prev', 'toggle', 'next'];
 
-function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconnect, onConnect = () => {}, onReject = () => {}, extensionVersion }) {
+function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconnect, onConnect = () => {}, onReject = () => {}, extensionVersion, pairOrigins = [] }) {
   return new Promise((resolve, reject) => {
     const authed = new Map(); // ws -> stale timer
 
@@ -43,10 +43,18 @@ function createServer({ port, token, staleAfterMs = 45000, onMessage, onDisconne
       );
     }
 
-    wss.on('connection', (ws) => {
+    wss.on('connection', (ws, req) => {
       let greeted = false;
       ws.on('message', (data) => {
-        const msg = validateMessage(data.toString(), token);
+        const text = data.toString();
+        // Pairing: only the extensions the app knows (see extension-id.js) are handed the token, and a page
+        // cannot fake the Origin of an extension. Everyone else is closed without learning anything.
+        if (isPairRequest(text)) {
+          if (pairOrigins.includes(req.headers.origin)) ws.send(JSON.stringify({ type: 'paired', token }));
+          else ws.close(1008, 'not allowed');
+          return;
+        }
+        const msg = validateMessage(text, token);
         if (msg === null) {
           drop(ws);
           try { onReject(); } catch (err) { console.error('onReject failed:', err); }

@@ -73,4 +73,15 @@ function validateMessage(raw, token) {
   }, msg);
 }
 
-module.exports = { validateMessage };
+// An extension that has no token yet asks to be paired. The request carries nothing worth validating.
+function isPairRequest(raw) {
+  if (typeof raw !== 'string' || Buffer.byteLength(raw) > 256) return false;
+  try {
+    const msg = JSON.parse(raw);
+    return msg !== null && typeof msg === 'object' && !Array.isArray(msg) && msg.type === 'pair';
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { validateMessage, isPairRequest };

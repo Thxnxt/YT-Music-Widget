@@ -16,6 +16,10 @@ const EXT_VERSION = chrome.runtime.getManifest().version;
 const tabs = new Map(); // tabId -> {snapshot, updatedAt}
 let ws = null;
 let token = '';
+// the socket that has proven it holds the token; nothing is sent on a socket that is still pairing
+let live = null;
+// set when the widget closes us for a bad token (it may have a new one), so the next connection pairs again
+let repair = false;
 let attempt = 0;
 let reconnectTimer = null;
 let pingTimer = null;
@@ -40,7 +44,7 @@ function runCommand(action) {
 }
 
 function pushState() {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(currentMessage()));
+  if (ws && ws === live && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(currentMessage()));
 }
 
 function stopPing() {
@@ -49,29 +53,35 @@ function stopPing() {
 }
 
 function scheduleReconnect() {
-  if (!token) return;
   clearTimeout(reconnectTimer);
   reconnectTimer = setTimeout(connect, nextDelay(attempt++));
 }
 
 function connect() {
   clearTimeout(reconnectTimer);
-  if (!token) return;
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   const socket = new WebSocket(WIDGET_URL);
   ws = socket;
-  socket.onopen = () => {
+  // Once the token is known the socket starts reporting; until then it only asks the widget to pair.
+  function startSession() {
+    live = socket;
     attempt = 0;
     pushState();
     stopPing();
     pingTimer = setInterval(() => {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', token, ext: EXT_VERSION }));
     }, PING_MS);
+  }
+  socket.onopen = () => {
+    if (token && !repair) startSession();
+    else socket.send(JSON.stringify({ type: 'pair', ext: EXT_VERSION }));
   };
-  socket.onclose = () => {
+  socket.onclose = (event) => {
     if (ws !== socket) return;
     stopPing();
     ws = null;
+    live = null;
+    if (token && event && event.code === 1008) repair = true;
     scheduleReconnect();
   };
   socket.onmessage = async (event) => {
@@ -82,6 +92,14 @@ function connect() {
       return;
     }
     if (msg && msg.type === 'command') return runCommand(msg.action);
+    if (msg && msg.type === 'paired') {
+      if (typeof msg.token !== 'string' || msg.token.length < 1 || msg.token.length > 128) return;
+      repair = false;
+      if (msg.token === token) return startSession();
+      // the change to the stored token makes the listener below reconnect with it
+      await chrome.storage.local.set({ token: msg.token });
+      return;
+    }
     if (!msg || msg.type !== 'hello') return;
     const { reloadTried } = await chrome.storage.local.get('reloadTried');
     if (shouldReload(chrome.runtime.getManifest().version, msg.extensionVersion, reloadTried)) {
