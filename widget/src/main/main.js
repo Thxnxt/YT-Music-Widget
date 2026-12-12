@@ -26,7 +26,7 @@ const { windowOptions, SIZE } = require('./window-options');
 
 // Ids of this extension as published in an extension store (the store assigns them). The copy the app ships
 // is recognised from the key in its manifest. Only these extensions are handed the pairing token.
-const STORE_EXTENSION_IDS = [];
+const STORE_EXTENSION_IDS = ['ebjobfpkgmhahfijldlhpalleflehgic'];
 const PORT = 47821;
 const HOTKEY = 'Control+Alt+M';
 // Dragging shorter than this does not count as moving the card (so a plain click does not lock it).
