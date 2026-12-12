@@ -258,13 +258,17 @@ ipcTest('presence: changing the application id reconnects with the new id', asyn
   assert.equal(seen.handshakes[1].client_id, '987654321098765432');
 });
 
-test('settings: discord defaults to off with no id, and a bad id is dropped', () => {
-  const { loadSettings } = require('../src/main/settings');
+test('settings: discord is off by default and uses the built-in Application ID unless the user saved a valid one', () => {
+  const { loadSettings, DEFAULT_DISCORD_CLIENT_ID } = require('../src/main/settings');
+  assert.match(DEFAULT_DISCORD_CLIENT_ID, /^\d{17,20}$/);
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ytm-set-')), 's.json');
   assert.equal(loadSettings(f).discord, false);
-  assert.equal(loadSettings(f).discordClientId, '');
+  assert.equal(loadSettings(f).discordClientId, DEFAULT_DISCORD_CLIENT_ID);
+  // older versions saved an empty id, a bad id is dropped: both fall back to the built-in one
+  fs.writeFileSync(f, JSON.stringify({ discordClientId: '' }));
+  assert.equal(loadSettings(f).discordClientId, DEFAULT_DISCORD_CLIENT_ID);
   fs.writeFileSync(f, JSON.stringify({ discord: true, discordClientId: 'abc' }));
-  assert.equal(loadSettings(f).discordClientId, '');
+  assert.equal(loadSettings(f).discordClientId, DEFAULT_DISCORD_CLIENT_ID);
   fs.writeFileSync(f, JSON.stringify({ discord: true, discordClientId: '123456789012345678' }));
   const s = loadSettings(f);
   assert.equal(s.discord, true);
