@@ -7,6 +7,10 @@ const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'custom
 const { normalizeSize, normalizeOpacity } = require('./sizes');
 const { CLIENT_ID_RE } = require('./discord');
 
+// Used when the user has not entered an Application ID of their own, so Discord works with one switch.
+// An Application ID only says which app the status belongs to; it is public and not a secret.
+const DEFAULT_DISCORD_CLIENT_ID = '1578910847541969030';
+
 function freshToken() {
   return crypto.randomBytes(16).toString('hex');
 }
@@ -29,7 +33,7 @@ function loadSettings(filePath) {
     hoverOpacity: normalizeOpacity(saved.hoverOpacity),
     autoStart: typeof saved.autoStart === 'boolean' ? saved.autoStart : true,
     discord: typeof saved.discord === 'boolean' ? saved.discord : false,
-    discordClientId: typeof saved.discordClientId === 'string' && CLIENT_ID_RE.test(saved.discordClientId) ? saved.discordClientId : '',
+    discordClientId: typeof saved.discordClientId === 'string' && CLIENT_ID_RE.test(saved.discordClientId) ? saved.discordClientId : DEFAULT_DISCORD_CLIENT_ID,
     theme: THEMES.includes(saved.theme) ? saved.theme : 'system',
     language: LANGUAGES.includes(saved.language) ? saved.language : '', // '' = follow the Windows language
     autoUpdate: typeof saved.autoUpdate === 'boolean' ? saved.autoUpdate : true,
@@ -47,4 +51,4 @@ function saveSettings(filePath, settings) {
   fs.renameSync(tmp, filePath);
 }
 
-module.exports = { loadSettings, saveSettings, CORNERS, THEMES, LANGUAGES };
+module.exports = { loadSettings, saveSettings, CORNERS, THEMES, LANGUAGES, DEFAULT_DISCORD_CLIENT_ID };
